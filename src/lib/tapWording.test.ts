@@ -5,6 +5,7 @@ import {
   hasStarted,
   isTapDisabled,
   tapAccessibilityLabel,
+  tapErrorMessage,
   tapState,
 } from './tapWording';
 
@@ -112,5 +113,16 @@ describe('confirmation line', () => {
     expect(confirmationLine({ type: 'action', starts_at: later, tap_count: 5 }, now)).toBe(
       "You're joining. See you on Sun 27 Dec.",
     );
+  });
+});
+
+describe('tap error message', () => {
+  it('maps the server errors from tap_post to plain words', () => {
+    expect(tapErrorMessage({ message: 'event_started' })).toBe('This event has already started.');
+    expect(tapErrorMessage({ message: 'post_unavailable' })).toBe("This post isn't available any more.");
+  });
+  it('never shows a raw error', () => {
+    expect(tapErrorMessage(new Error('TypeError: Network request failed'))).toBe("That didn't work. Try again.");
+    expect(tapErrorMessage(null)).toBe("That didn't work. Try again.");
   });
 });
