@@ -61,6 +61,14 @@ it('stance states use stance words', async () => {
   expect(screen.getByText('Standing with this')).toBeTruthy();
 });
 
+it('action that started under 6 hours ago says "Event started", disabled', async () => {
+  const started = { ...base, starts_at: new Date(Date.now() - 3_600_000).toISOString() };
+  await render(<TapButton post={started} source="home" />);
+  await fireEvent.press(screen.getByText('Event started'));
+  expect(mockMutate).not.toHaveBeenCalled();
+  expect(screen.queryByText("I'm joining")).toBeNull();
+});
+
 it('ended action is disabled and never Taps', async () => {
   const ended = { ...base, starts_at: new Date(Date.now() - 7 * 3_600_000).toISOString() };
   await render(<TapButton post={ended} source="detail" />);
