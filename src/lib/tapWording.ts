@@ -68,6 +68,17 @@ export function tapAccessibilityLabel(post: Pick<FeedPost, 'type' | 'title' | 't
   }
 }
 
+/**
+ * Plain words for a Tap the server refused. tap_post raises 'event_started'
+ * or 'post_unavailable' (see 0005_tap_post_errors.sql); anything else is
+ * treated as a connection problem. Never shows a raw error.
+ */
+export function tapErrorMessage(error: unknown): string {
+  const message = (error as { message?: string } | null)?.message ?? '';
+  if (message.includes('event_started')) return 'This event has already started.';
+  if (message.includes('post_unavailable')) return "This post isn't available any more.";
+  return "That didn't work. Try again.";
+}
 
 /**
  * The line above the detail Tap bar after someone Taps.
