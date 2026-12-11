@@ -4,18 +4,31 @@ import { formatCompact, formatFull, formatShortDate, formatWeekday } from './for
 // The only place Tap wording lives (CLAUDE.md rule 3). Never "participated",
 // "attended" or "showed up": we cannot measure those.
 
-export type TapState = 'ready' | 'joined' | 'standing' | 'ended';
+export type TapState = 'ready' | 'joined' | 'standing' | 'started' | 'ended';
 
-/** Has this action already started? Stances never end. */
-export function isEnded(post: Pick<FeedPost, 'type' | 'starts_at'>, now = Date.now()): boolean {
+/**
+ * How long after its start an action still reads "Event started" rather than
+ * "Event ended". Matches get_posts, which keeps an action in lists for 6 hours.
+ */
+export const STARTED_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+/** Has this action already started? Stances never start or end. */
+export function hasStarted(post: Pick<FeedPost, 'type' | 'starts_at'>, now = Date.now()): boolean {
   return post.type === 'action' && !!post.starts_at && new Date(post.starts_at).getTime() <= now;
 }
 
 export function tapState(post: Pick<FeedPost, 'type' | 'starts_at' | 'tapped'>, now = Date.now()): TapState {
+  // Your own Tap keeps showing, even after the event has started.
   if (post.tapped) return post.type === 'action' ? 'joined' : 'standing';
-  if (isEnded(post, now)) return 'ended';
+  if (hasStarted(post, now)) {
+    const since = now - new Date(post.starts_at!).getTime();
+    return since < STARTED_WINDOW_MS ? 'started' : 'ended';
+  }
   return 'ready';
 }
+
+/** Started and ended buttons are shown but can't be pressed. */
+export const isTapDisabled = (state: TapState) => state === 'started' || state === 'ended';
 
 export function buttonLabel(type: PostType, state: TapState): string {
   switch (state) {
@@ -23,6 +36,8 @@ export function buttonLabel(type: PostType, state: TapState): string {
       return 'Joined';
     case 'standing':
       return 'Standing with this';
+    case 'started':
+      return 'Event started';
     case 'ended':
       return 'Event ended';
     case 'ready':
@@ -46,10 +61,13 @@ export function tapAccessibilityLabel(post: Pick<FeedPost, 'type' | 'title' | 't
       return `You're joining ${post.title}. ${count}. Double tap to undo.`;
     case 'standing':
       return `You stand with ${post.title}. ${count}. Double tap to undo.`;
+    case 'started':
+      return `${post.title} has started. ${count}.`;
     case 'ended':
       return `${post.title} has ended. ${count}.`;
   }
 }
+
 
 /**
  * The line above the detail Tap bar after someone Taps.

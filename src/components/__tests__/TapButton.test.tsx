@@ -62,7 +62,7 @@ it('stance states use stance words', async () => {
 });
 
 it('ended action is disabled and never Taps', async () => {
-  const ended = { ...base, starts_at: new Date(Date.now() - 3_600_000).toISOString() };
+  const ended = { ...base, starts_at: new Date(Date.now() - 7 * 3_600_000).toISOString() };
   await render(<TapButton post={ended} source="detail" />);
   await fireEvent.press(screen.getByText('Event ended'));
   expect(mockMutate).not.toHaveBeenCalled();

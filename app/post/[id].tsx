@@ -8,7 +8,7 @@ import { usePost } from '../../src/hooks/usePosts';
 import { useTap } from '../../src/hooks/useTap';
 import { markPostViewed } from '../../src/hooks/usePostViewTracking';
 import { formatShortDate, formatTime } from '../../src/lib/format';
-import { confirmationLine, countLabel, isEnded, tapState } from '../../src/lib/tapWording';
+import { confirmationLine, countLabel, hasStarted, tapState } from '../../src/lib/tapWording';
 import { track } from '../../src/lib/analytics';
 import { postUrl } from '../../src/config/site';
 import type { FeedPost } from '../../src/types/db';
@@ -52,7 +52,7 @@ function PostDetailContent({ post }: { post: FeedPost }) {
   const tap = useTap();
   const state = tapState(post);
   // No "See you on Sunday" once the event has started.
-  const showConfirmation = (state === 'joined' || state === 'standing') && !isEnded(post);
+  const showConfirmation = (state === 'joined' || state === 'standing') && !hasStarted(post);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
