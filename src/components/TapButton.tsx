@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { colors, radius, space, touch } from '../theme/tokens';
 import { useTap } from '../hooks/useTap';
 import { useSession } from '../hooks/useSession';
-import { buttonLabel, tapAccessibilityLabel, tapState } from '../lib/tapWording';
+import { buttonLabel, isTapDisabled, tapAccessibilityLabel, tapState } from '../lib/tapWording';
 import { track } from '../lib/analytics';
 import type { FeedPost } from '../types/db';
 import { PressableScale } from './PressableScale';
@@ -22,8 +22,9 @@ type Props = {
 };
 
 /**
- * The one Tap button, with five honest states:
- * ready (action/stance), joined, standing, and ended.
+ * The one Tap button, with honest states: ready (action/stance), joined,
+ * standing, and, for actions whose start time has passed, "Event started"
+ * (first 6 hours) then "Event ended". Both of those are disabled.
  */
 export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
   const { session } = useSession();
@@ -31,7 +32,7 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
   const state = tapState(post);
   const label = buttonLabel(post.type, state);
   const done = state === 'joined' || state === 'standing';
-  const ended = state === 'ended';
+  const disabled = isTapDisabled(state);
 
   const onPress = () => {
     if (!session) {
@@ -39,7 +40,7 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
       router.push({ pathname: '/welcome', params: { returnTo: `/post/${post.id}` } });
       return;
     }
-    if (ended) return;
+    if (disabled) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     tap.mutate(
       { postId: post.id, tapped: post.tapped },
@@ -57,19 +58,19 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
   return (
     <PressableScale
       onPress={onPress}
-      disabled={ended}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={tapAccessibilityLabel(post, state)}
-      accessibilityState={{ disabled: ended, selected: done }}
+      accessibilityState={{ disabled, selected: done }}
       hitSlop={size === 'sm' ? 4 : 0}
-      style={[styles.base, size === 'lg' ? styles.lg : styles.sm, done ? styles.done : ended ? styles.ended : styles.ready]}
+      style={[styles.base, size === 'lg' ? styles.lg : styles.sm, done ? styles.done : disabled ? styles.ended : styles.ready]}
     >
       <View style={styles.row} testID={`tap-${post.id}`}>
         {done ? <Ionicons name="checkmark" size={16} color={colors.accent} style={styles.tick} /> : null}
         <Text
           variant={size === 'lg' ? 'headline' : 'meta'}
           numberOfLines={1}
-          style={[styles.label, { color: done ? colors.accent : ended ? colors.inkSecondary : colors.onInk }]}
+          style={[styles.label, { color: done ? colors.accent : disabled ? colors.inkSecondary : colors.onInk }]}
         >
           {label}
         </Text>
