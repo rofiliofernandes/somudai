@@ -18,6 +18,9 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'app.somudai',
+    // Starting value only: eas.json uses appVersionSource "remote", so EAS
+    // keeps the real versionCode on its servers and bumps it for production.
+    versionCode: 1,
     adaptiveIcon: {
       backgroundColor: '#FAFAF8',
       foregroundImage: './assets/android-icon-foreground.png',
