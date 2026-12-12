@@ -10,6 +10,7 @@ CLAUDE.md asks for every change to `supabase/`, auth or Tap logic to be listed s
 | `0002_get_posts.sql` | Founder's file, unchanged | `get_posts`, feed ranking v1 |
 | `0003_honest_taps_and_matter_photos.sql` | New, **needs review** | See below |
 | `0004_post_images_bucket.sql` | New, **needs review** | Creates the public `post-images` bucket (no upload policy) |
+| `0005_tap_post_errors.sql` | New, **needs review** | `tap_post` raises an error instead of silently ignoring a refused Tap |
 
 ### 0003, line by line
 
@@ -20,13 +21,26 @@ CLAUDE.md asks for every change to `supabase/`, auth or Tap logic to be listed s
 
 To skip any of this, delete the file before `supabase db push`; the app works without it (Explore shows grey blocks instead of matter photos).
 
+### 0005, line by line
+
+1. **`tap_post` replaced**, now in `plpgsql` instead of `sql`. Its signature, `security definer` and `search_path` are unchanged.
+2. **No signed-in user** → raises `not_signed_in` (errcode `42501`). `anon` still can't call the function at all; this check is a second guard.
+3. **Post missing or unpublished** → raises `post_unavailable` (errcode `P0001`). Before this migration that was a silent no-op.
+4. **Action whose `starts_at` is now or earlier** → raises `event_started` (errcode `P0001`). Before this migration it was a silent no-op (from 0003).
+5. Otherwise it inserts the Tap. **Tapping again is still a quiet no-op** (`on conflict do nothing`), and stances can still be tapped any time.
+6. Grants restated: execute revoked from `public` and `anon`, granted to `authenticated`.
+
+`untap_post` is unchanged, so someone who joined can still Undo after the start. They then can't re-join, because the event has started.
+
+In the app, PostgREST passes the exception text through as `error.message`. `useTap` rolls the button back, and `TapButton` shows "This event has already started." (or "This post isn't available any more.") for 4 seconds. Any other error shows "That didn't work. Try again.", never the raw message.
+
 ## Tested
 
-`scripts/test-db.sh` runs all four migrations on plain Postgres 16 with a small Supabase stand-in (`supabase/tests/stub_supabase.sql`: `anon` / `authenticated` roles, Supabase's default grants, `auth.uid()`), then `supabase/tests/rls_test.sql`. All 26 checks pass, including:
+`scripts/test-db.sh` runs all five migrations on plain Postgres 16 with a small Supabase stand-in (`supabase/tests/stub_supabase.sql`: `anon` / `authenticated` roles, Supabase's default grants, `auth.uid()`), then `supabase/tests/rls_test.sql`. All 29 checks pass, including:
 
 - people see only their own profile, matters and Taps; signed-out visitors see none
 - the app cannot insert into `taps` directly; signed-out visitors cannot call `tap_post`
-- one Tap per person per post; no Taps on started events or drafts
+- one Tap per person per post; a Tap on a started event raises `event_started`, and one on a draft or missing post raises `post_unavailable`
 - counts are real totals across people; `post_counts` exposes only `post_id` and `tap_count`, and hides drafts
 - `get_posts` ranking (my matters, my area first); past events leave lists but open from a link
 - deleting a user removes their profile, matters and every Tap
@@ -51,6 +65,7 @@ To skip any of this, delete the file before `supabase db push`; the app works wi
 - Taps go only through `tap_post` / `untap_post` (`src/hooks/useTap.ts`). The app never writes `taps` or sends a count.
 - Optimistic update, rollback on error, then refetch so the count is always the server's.
 - `tap` / `untap` analytics fire only after the server confirms.
+- Actions whose start time has passed show a disabled **Event started** for 6 hours (the same window `get_posts` keeps them in lists), then **Event ended**. Your own Tap still shows as **Joined**.
 - All wording is in `src/lib/tapWording.ts`, and tests check that it never says "participated", "attended" or "showed up".
 
 ## Deliberate departures from the spec
