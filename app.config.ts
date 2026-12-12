@@ -66,7 +66,9 @@ const config: ExpoConfig = {
         ]
       : []),
     'expo-localization',
-    '@sentry/react-native',
+    // Upload source maps to Sentry only when a SENTRY_AUTH_TOKEN exists;
+    // without one the upload step would fail the Android build.
+    ['@sentry/react-native', { disableAutoUpload: !process.env.SENTRY_AUTH_TOKEN }],
   ],
   experiments: {
     typedRoutes: true,
