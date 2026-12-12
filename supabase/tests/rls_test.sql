@@ -37,10 +37,33 @@ select pg_temp.check((select count(*) from profiles) = 1, 'Asha sees only her ow
 select pg_temp.check((select count(*) from posts) = 3, 'drafts are hidden from users');
 
 select tap_post('10000000-0000-0000-0000-000000000001');
-select tap_post('10000000-0000-0000-0000-000000000001'); -- second Tap is a no-op
+select tap_post('10000000-0000-0000-0000-000000000001'); -- second Tap is a quiet no-op
 select tap_post('10000000-0000-0000-0000-000000000003');
-select tap_post('10000000-0000-0000-0000-000000000002'); -- event already started
-select tap_post('10000000-0000-0000-0000-000000000004'); -- unpublished
+
+do $$ begin
+  perform tap_post('10000000-0000-0000-0000-000000000002'); -- event already started
+  raise exception 'FAILED: a Tap on a started event was accepted';
+exception when raise_exception then
+  if sqlerrm <> 'event_started' then raise exception 'FAILED: expected event_started, got %', sqlerrm; end if;
+  raise notice 'ok: a Tap on a started event raises event_started';
+end $$;
+
+do $$ begin
+  perform tap_post('10000000-0000-0000-0000-000000000004'); -- unpublished
+  raise exception 'FAILED: a Tap on a draft was accepted';
+exception when raise_exception then
+  if sqlerrm <> 'post_unavailable' then raise exception 'FAILED: expected post_unavailable, got %', sqlerrm; end if;
+  raise notice 'ok: a Tap on a draft raises post_unavailable';
+end $$;
+
+do $$ begin
+  perform tap_post('99999999-9999-9999-9999-999999999999'); -- no such post
+  raise exception 'FAILED: a Tap on a missing post was accepted';
+exception when raise_exception then
+  if sqlerrm <> 'post_unavailable' then raise exception 'FAILED: expected post_unavailable, got %', sqlerrm; end if;
+  raise notice 'ok: a Tap on a missing post raises post_unavailable';
+end $$;
+
 select pg_temp.check((select count(*) from taps) = 2, 'one Tap per post; no Taps on started events or drafts');
 
 do $$ begin
