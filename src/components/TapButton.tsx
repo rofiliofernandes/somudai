@@ -1,11 +1,12 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { colors, radius, space, touch } from '../theme/tokens';
 import { useTap } from '../hooks/useTap';
 import { useSession } from '../hooks/useSession';
-import { buttonLabel, tapAccessibilityLabel, tapState } from '../lib/tapWording';
+import { buttonLabel, isTapDisabled, tapAccessibilityLabel, tapErrorMessage, tapState } from '../lib/tapWording';
 import { track } from '../lib/analytics';
 import type { FeedPost } from '../types/db';
 import { PressableScale } from './PressableScale';
@@ -21,9 +22,15 @@ type Props = {
   onConfirmed?: (result: { tapped: boolean }) => void;
 };
 
+const ERROR_VISIBLE_MS = 4000;
+
 /**
- * The one Tap button, with five honest states:
- * ready (action/stance), joined, standing, and ended.
+ * The one Tap button, with honest states: ready (action/stance), joined,
+ * standing, and, for actions whose start time has passed, "Event started"
+ * (first 6 hours) then "Event ended". Both of those are disabled.
+ *
+ * If the server refuses a Tap (e.g. the event started while the screen was
+ * open), useTap rolls the button back and a short plain-words line explains why.
  */
 export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
   const { session } = useSession();
@@ -31,15 +38,27 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
   const state = tapState(post);
   const label = buttonLabel(post.type, state);
   const done = state === 'joined' || state === 'standing';
-  const ended = state === 'ended';
+  const disabled = isTapDisabled(state);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!error) return;
+    AccessibilityInfo.announceForAccessibility(error);
+    const t = setTimeout(() => setError(null), ERROR_VISIBLE_MS);
+    return () => clearTimeout(t);
+  }, [error]);
 
   const onPress = () => {
     if (!session) {
       // Signed-out visitors (from a shared link) sign in, then come back here.
-      router.push({ pathname: '/welcome', params: { returnTo: `/post/${post.id}` } });
+      router.push({
+        pathname: '/welcome',
+        params: { returnTo: `/post/${post.id}` },
+      });
       return;
     }
-    if (ended) return;
+    if (disabled) return;
+    setError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     tap.mutate(
       { postId: post.id, tapped: post.tapped },
@@ -50,35 +69,55 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
           else track('tap', { post_id: post.id, post_type: post.type, source });
           onConfirmed?.({ tapped: !post.tapped });
         },
+        // useTap has already rolled the screen back; say why in plain words.
+        onError: (e) => setError(tapErrorMessage(e)),
       },
     );
   };
 
   return (
-    <PressableScale
-      onPress={onPress}
-      disabled={ended}
-      accessibilityRole="button"
-      accessibilityLabel={tapAccessibilityLabel(post, state)}
-      accessibilityState={{ disabled: ended, selected: done }}
-      hitSlop={size === 'sm' ? 4 : 0}
-      style={[styles.base, size === 'lg' ? styles.lg : styles.sm, done ? styles.done : ended ? styles.ended : styles.ready]}
-    >
-      <View style={styles.row} testID={`tap-${post.id}`}>
-        {done ? <Ionicons name="checkmark" size={16} color={colors.accent} style={styles.tick} /> : null}
-        <Text
-          variant={size === 'lg' ? 'headline' : 'meta'}
-          numberOfLines={1}
-          style={[styles.label, { color: done ? colors.accent : ended ? colors.inkSecondary : colors.onInk }]}
-        >
-          {label}
+    <View style={styles.wrap}>
+      <PressableScale
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={tapAccessibilityLabel(post, state)}
+        accessibilityState={{ disabled, selected: done }}
+        hitSlop={size === 'sm' ? 4 : 0}
+        style={[
+          styles.base,
+          size === 'lg' ? styles.lg : styles.sm,
+          done ? styles.done : disabled ? styles.ended : styles.ready,
+        ]}
+      >
+        <View style={styles.row} testID={`tap-${post.id}`}>
+          {done ? <Ionicons name="checkmark" size={16} color={colors.accent} style={styles.tick} /> : null}
+          <Text
+            variant={size === 'lg' ? 'headline' : 'meta'}
+            numberOfLines={1}
+            style={[
+              styles.label,
+              {
+                color: done ? colors.accent : disabled ? colors.inkSecondary : colors.onInk,
+              },
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+      </PressableScale>
+      {error ? (
+        <Text variant="meta" tone="danger" style={styles.error} accessibilityLiveRegion="polite">
+          {error}
         </Text>
-      </View>
-    </PressableScale>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { alignItems: 'flex-end', flexShrink: 0 },
+  error: { marginTop: space.xs, textAlign: 'right', maxWidth: 220 },
   base: {
     borderRadius: radius.pill,
     borderWidth: 1,
@@ -89,7 +128,11 @@ const styles = StyleSheet.create({
   lg: { minHeight: touch.minSize + 8, paddingHorizontal: space.xl },
   ready: { backgroundColor: colors.ink, borderColor: colors.ink },
   done: { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
-  ended: { backgroundColor: 'transparent', borderColor: colors.border, borderStyle: 'dashed' },
+  ended: {
+    backgroundColor: 'transparent',
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
   row: { flexDirection: 'row', alignItems: 'center' },
   tick: { marginRight: space.xs },
   label: { fontWeight: '600' },

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { TapButton } from '../TapButton';
 import type { FeedPost } from '../../types/db';
 
@@ -61,8 +61,16 @@ it('stance states use stance words', async () => {
   expect(screen.getByText('Standing with this')).toBeTruthy();
 });
 
+it('action that started under 6 hours ago says "Event started", disabled', async () => {
+  const started = { ...base, starts_at: new Date(Date.now() - 3_600_000).toISOString() };
+  await render(<TapButton post={started} source="home" />);
+  await fireEvent.press(screen.getByText('Event started'));
+  expect(mockMutate).not.toHaveBeenCalled();
+  expect(screen.queryByText("I'm joining")).toBeNull();
+});
+
 it('ended action is disabled and never Taps', async () => {
-  const ended = { ...base, starts_at: new Date(Date.now() - 3_600_000).toISOString() };
+  const ended = { ...base, starts_at: new Date(Date.now() - 7 * 3_600_000).toISOString() };
   await render(<TapButton post={ended} source="detail" />);
   await fireEvent.press(screen.getByText('Event ended'));
   expect(mockMutate).not.toHaveBeenCalled();
@@ -74,4 +82,32 @@ it('signed-out visitors go to Welcome and come back to the post', async () => {
   await fireEvent.press(screen.getByText("I'm joining"));
   expect(mockMutate).not.toHaveBeenCalled();
   expect(router.push).toHaveBeenCalledWith({ pathname: '/welcome', params: { returnTo: '/post/p1' } });
+});
+
+it('explains in plain words when the server refuses a Tap', async () => {
+  mockMutate.mockImplementationOnce((_vars, opts) => opts.onError({ message: 'event_started', code: 'P0001' }));
+  await render(<TapButton post={base} source="home" />);
+  await fireEvent.press(screen.getByText("I'm joining"));
+  expect(screen.getByText('This event has already started.')).toBeTruthy();
+});
+
+it('never shows a raw error', async () => {
+  mockMutate.mockImplementationOnce((_vars, opts) => opts.onError(new Error('TypeError: Network request failed')));
+  await render(<TapButton post={base} source="home" />);
+  await fireEvent.press(screen.getByText("I'm joining"));
+  expect(screen.getByText("That didn't work. Try again.")).toBeTruthy();
+  expect(screen.queryByText(/TypeError/)).toBeNull();
+});
+
+it('hides the message after a few seconds', async () => {
+  jest.useFakeTimers();
+  mockMutate.mockImplementationOnce((_vars, opts) => opts.onError({ message: 'event_started' }));
+  await render(<TapButton post={base} source="home" />);
+  await fireEvent.press(screen.getByText("I'm joining"));
+  expect(screen.getByText('This event has already started.')).toBeTruthy();
+  await act(async () => {
+    jest.advanceTimersByTime(4000);
+  });
+  expect(screen.queryByText('This event has already started.')).toBeNull();
+  jest.useRealTimers();
 });
