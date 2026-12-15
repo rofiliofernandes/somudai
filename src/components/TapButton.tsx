@@ -3,7 +3,7 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { colors, radius, space, touch } from '../theme/tokens';
+import { colors, radius, size as sizes, space, touch } from '../theme/tokens';
 import { useTap } from '../hooks/useTap';
 import { useSession } from '../hooks/useSession';
 import { buttonLabel, isTapDisabled, tapAccessibilityLabel, tapErrorMessage, tapState } from '../lib/tapWording';
@@ -83,7 +83,8 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
         accessibilityRole="button"
         accessibilityLabel={tapAccessibilityLabel(post, state)}
         accessibilityState={{ disabled, selected: done }}
-        hitSlop={size === 'sm' ? 4 : 0}
+        // The sm pill looks 36 high; hitSlop keeps the tap area at 44 (UI guide 2 and 3).
+        hitSlop={size === 'sm' ? (touch.minSize - sizes.tapSm) / 2 : 0}
         style={[
           styles.base,
           size === 'lg' ? styles.lg : styles.sm,
@@ -91,9 +92,9 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
         ]}
       >
         <View style={styles.row} testID={`tap-${post.id}`}>
-          {done ? <Ionicons name="checkmark" size={16} color={colors.accent} style={styles.tick} /> : null}
+          {done ? <Ionicons name="checkmark" size={sizes.iconSm} color={colors.accent} style={styles.tick} /> : null}
           <Text
-            variant={size === 'lg' ? 'headline' : 'meta'}
+            variant={size === 'lg' ? 'headline' : 'body'}
             numberOfLines={1}
             style={[
               styles.label,
@@ -117,22 +118,20 @@ export function TapButton({ post, size = 'sm', source, onConfirmed }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'flex-end', flexShrink: 0 },
-  error: { marginTop: space.xs, textAlign: 'right', maxWidth: 220 },
+  error: { marginTop: space.xs, textAlign: 'right', maxWidth: sizes.tapMessageMax },
   base: {
     borderRadius: radius.pill,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  sm: { minHeight: touch.minSize, paddingHorizontal: space.lg },
-  lg: { minHeight: touch.minSize + 8, paddingHorizontal: space.xl },
+  sm: { minHeight: sizes.tapSm, paddingHorizontal: space.lg },
+  lg: { minHeight: sizes.tapLg, paddingHorizontal: space.xl },
   ready: { backgroundColor: colors.ink, borderColor: colors.ink },
-  done: { backgroundColor: colors.accentSoft, borderColor: colors.accentSoft },
-  ended: {
-    backgroundColor: 'transparent',
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-  },
+  // Joined / Standing: accentSoft pill with an accent border.
+  done: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  // Started / Ended: a plain disabled outline pill (no fill).
+  ended: { borderColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center' },
   tick: { marginRight: space.xs },
   label: { fontWeight: '600' },
