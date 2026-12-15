@@ -55,7 +55,7 @@ export default function YourArea() {
 
       <View style={styles.footer}>
         <Text variant="meta" tone="secondary" style={styles.note}>
-          We measure how Somudai is used (never what you say or who you are) to make it better.
+          We measure how Somudai is used, never what you say or who you are, to make it better.
         </Text>
         {error ? (
           <Text variant="meta" tone="danger" style={styles.note}>
