@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, space } from '../theme/tokens';
+import { colors, radius, size, space } from '../theme/tokens';
 import { countLabel } from '../lib/tapWording';
 import type { FeedPost } from '../types/db';
 import { PostImage } from './PostImage';
@@ -21,7 +21,7 @@ export function PostRow({ post, onOpen }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${post.title}. Open post.`}
       >
-        <PostImage path={post.image_path} size={56} rounded={12} />
+        <PostImage path={post.image_path} size={size.thumb} rounded={radius.photo} />
         <View style={styles.text}>
           <Text variant="headline" numberOfLines={2}>
             {post.title}
@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  text: { flex: 1, gap: 2 },
+  text: { flex: 1, gap: space.xs },
 });

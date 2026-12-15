@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, space, touch } from '../theme/tokens';
+import { colors, size, space, touch } from '../theme/tokens';
 import { Screen } from './Screen';
 import { Text } from './Text';
 
@@ -16,7 +16,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         accessibilityLabel="Back"
         style={styles.back}
       >
-        <Ionicons name="arrow-back" size={24} color={colors.ink} />
+        <Ionicons name="arrow-back" size={size.iconXl} color={colors.ink} />
       </Pressable>
       <Text variant="display" accessibilityRole="header" style={styles.title}>
         {title}
@@ -41,6 +41,6 @@ export function H({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   back: { width: touch.minSize, height: touch.minSize, justifyContent: 'center', marginTop: space.sm },
   title: { marginTop: space.md },
-  body: { gap: space.md, paddingVertical: space.xl, maxWidth: 680 },
+  body: { gap: space.md, paddingVertical: space.xl },
   h: { marginTop: space.md },
 });

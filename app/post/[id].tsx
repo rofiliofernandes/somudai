@@ -12,7 +12,7 @@ import { confirmationLine, countLabel, hasStarted, tapState } from '../../src/li
 import { track } from '../../src/lib/analytics';
 import { postUrl } from '../../src/config/site';
 import type { FeedPost } from '../../src/types/db';
-import { aspect, colors, radius, screenPadding, space, touch } from '../../src/theme/tokens';
+import { aspect, colors, radius, screenPadding, size, space, touch } from '../../src/theme/tokens';
 
 /** Post detail. Open to anyone with a link; Tapping asks signed-out visitors to sign in. */
 export default function PostDetail() {
@@ -140,7 +140,7 @@ function PostDetailContent({ post }: { post: FeedPost }) {
 function FloatingButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.floatingButton}>
-      <Ionicons name={icon} size={22} color={colors.ink} />
+      <Ionicons name={icon} size={size.iconLg} color={colors.ink} />
     </Pressable>
   );
 }
@@ -148,7 +148,7 @@ function FloatingButton({ icon, label, onPress }: { icon: keyof typeof Ionicons.
 function Fact({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
   return (
     <View style={styles.fact}>
-      <Ionicons name={icon} size={16} color={colors.inkSecondary} />
+      <Ionicons name={icon} size={size.iconSm} color={colors.inkSecondary} />
       <Text variant="body" style={styles.factText}>
         {text}
       </Text>

@@ -8,7 +8,7 @@ import { useMatters, useMyMatters } from '../../src/hooks/useMatters';
 import { useMyTaps } from '../../src/hooks/useMyTaps';
 import { signOut, useDeleteAccount } from '../../src/hooks/useAccount';
 import { GRIEVANCE_EMAIL, privacyUrl, termsUrl } from '../../src/config/site';
-import { colors, space, touch } from '../../src/theme/tokens';
+import { colors, size, space, touch } from '../../src/theme/tokens';
 
 export default function ProfileScreen() {
   const { user } = useSession();
@@ -39,7 +39,7 @@ export default function ProfileScreen() {
   return (
     <Screen scroll>
       <View style={styles.top}>
-        <Avatar name={name} uri={avatarUrl} size={72} />
+        <Avatar name={name} uri={avatarUrl} size={size.avatar} />
         <View style={styles.topText}>
           <Text variant="title">{name ?? 'Your profile'}</Text>
           {profile.data?.area ? (
@@ -181,7 +181,7 @@ function ListLink({ label, onPress, danger }: { label: string; onPress: () => vo
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingTop: space.xl, paddingBottom: space.md },
-  topText: { flex: 1, gap: 2 },
+  topText: { flex: 1, gap: space.xs },
   section: { marginTop: space.xxl, gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, space, touch } from '../theme/tokens';
+import { colors, radius, size, space, touch } from '../theme/tokens';
 import { Text } from './Text';
 
 type Props = { label: string; selected: boolean; onPress: () => void };
@@ -33,14 +33,14 @@ const styles = StyleSheet.create({
   },
   label: { flex: 1 },
   ring: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: size.radio,
+    height: size.radio,
+    borderRadius: radius.pill,
     borderWidth: 2,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ringOn: { borderColor: colors.accent },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  dot: { width: size.radioDot, height: size.radioDot, borderRadius: radius.pill, backgroundColor: colors.accent },
 });
