@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ErrorState, PostImage, Screen, Skeleton, Text } from '../../../src/components';
+import { EmptyState, ErrorState, PostImage, Screen, Skeleton, Text } from '../../../src/components';
 import { useMatters, useMyMatters } from '../../../src/hooks/useMatters';
 import type { Matter } from '../../../src/types/db';
 import { colors, radius, size, space, touch } from '../../../src/theme/tokens';
@@ -31,7 +31,12 @@ export default function ExploreIndex() {
       ) : matters.isError ? (
         <ErrorState onRetry={() => matters.refetch()} />
       ) : (
-        <FlatList data={ordered} keyExtractor={(m) => String(m.id)} renderItem={({ item }) => <MatterRow matter={item} />} />
+        <FlatList
+          data={ordered}
+          keyExtractor={(m) => String(m.id)}
+          renderItem={({ item }) => <MatterRow matter={item} />}
+          ListEmptyComponent={<EmptyState message="No matters yet. They'll appear here as they're added." />}
+        />
       )}
     </Screen>
   );
