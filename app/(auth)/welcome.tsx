@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Button, PostImage, Text } from '../../src/components';
 import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
 import { isValidEmail, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
 import { privacyUrl, termsUrl } from '../../src/config/site';
-import { colors, radius, screenPadding, space, touch, type as typeTokens } from '../../src/theme/tokens';
+import { colors, radius, screenPadding, size, space, touch, type as typeTokens } from '../../src/theme/tokens';
 
 // The coastal photo lives in the post-images bucket so no photo is bundled
 // in the app. Upload it to post-images/welcome/coast.jpg (about 1600 px wide).
@@ -71,6 +72,12 @@ export default function Welcome() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={styles.photoWrap}>
             <PostImage path={WELCOME_PHOTO} style={StyleSheet.absoluteFill} />
+            {/* The photo fades softly into the page (UI guide: Welcome). */}
+            <LinearGradient
+              colors={[`${colors.bg}00`, colors.bg]}
+              style={styles.fade}
+              pointerEvents="none"
+            />
           </View>
           <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.content}>
             {mode === 'choose' && (
@@ -184,7 +191,8 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { flexGrow: 1 },
-  photoWrap: { height: '60%', minHeight: 280, backgroundColor: colors.border },
+  photoWrap: { height: '60%', minHeight: size.welcomePhotoMin, backgroundColor: colors.border },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: size.welcomeFade },
   content: { flex: 1, paddingHorizontal: screenPadding, paddingTop: space.xl, paddingBottom: space.xl },
   sub: { marginTop: space.sm },
   actions: { marginTop: space.xl, gap: space.md },
