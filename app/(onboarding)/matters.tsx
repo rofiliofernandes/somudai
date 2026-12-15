@@ -53,7 +53,7 @@ export default function ChooseMatters() {
       </View>
 
       {matters.isPending ? (
-        <Skeleton variant="row" />
+        <Skeleton variant="chips" />
       ) : matters.isError ? (
         <ErrorState onRetry={() => matters.refetch()} />
       ) : (
