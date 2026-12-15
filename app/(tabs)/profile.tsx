@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Button, ErrorState, MatterChip, Screen, Skeleton, Text } from '../../src/components';
 import { useSession } from '../../src/hooks/useSession';
@@ -7,7 +7,6 @@ import { useProfile } from '../../src/hooks/useProfile';
 import { useMatters, useMyMatters } from '../../src/hooks/useMatters';
 import { useMyTaps } from '../../src/hooks/useMyTaps';
 import { signOut, useDeleteAccount } from '../../src/hooks/useAccount';
-import { GRIEVANCE_EMAIL, privacyUrl, termsUrl } from '../../src/config/site';
 import { colors, size, space, touch } from '../../src/theme/tokens';
 
 export default function ProfileScreen() {
@@ -24,7 +23,7 @@ export default function ProfileScreen() {
   if (profile.isPending) {
     return (
       <Screen>
-        <Skeleton variant="row" />
+        <Skeleton variant="profile" />
       </Screen>
     );
   }
@@ -36,8 +35,8 @@ export default function ProfileScreen() {
     );
   }
 
-  return (
-    <Screen scroll>
+  const header = (
+    <>
       <View style={styles.top}>
         <Avatar name={name} uri={avatarUrl} size={size.avatar} />
         <View style={styles.topText}>
@@ -53,51 +52,77 @@ export default function ProfileScreen() {
       {profile.data?.bio ? <Text variant="body">{profile.data.bio}</Text> : null}
 
       <Section title="My matters" action={{ label: 'Edit', onPress: () => router.push({ pathname: '/matters', params: { edit: '1' } }) }}>
-        <View style={styles.chips}>
-          {myMatters.map((m) => (
-            <MatterChip key={m.id} label={m.name} selected />
-          ))}
-        </View>
-      </Section>
-
-      <Section title="Joined and standing with" note="Only you can see this.">
-        {taps.isPending ? (
-          <Skeleton variant="row" />
-        ) : taps.isError ? (
-          <ErrorState onRetry={() => taps.refetch()} />
-        ) : taps.data.length === 0 ? (
-          <Text variant="body" tone="secondary">
-            Nothing yet. When you join something or stand with it, it shows up here.
-          </Text>
+        {matters.isPending || mine.isPending ? (
+          <Skeleton variant="chips" />
+        ) : matters.isError || mine.isError ? (
+          <ErrorState
+            onRetry={() => {
+              void matters.refetch();
+              void mine.refetch();
+            }}
+          />
         ) : (
-          taps.data.map((t) =>
-            t.post ? (
-              <Pressable
-                key={t.post_id}
-                onPress={() => router.push(`/post/${t.post_id}`)}
-                accessibilityRole="button"
-                style={styles.tapRow}
-              >
-                <Text variant="body" style={styles.flex} numberOfLines={2}>
-                  {t.post.title}
-                </Text>
-                <Text variant="meta" tone="secondary">
-                  {t.post.type === 'action' ? 'Joined' : 'Standing with'}
-                </Text>
-              </Pressable>
-            ) : null,
-          )
+          <View style={styles.chips}>
+            {myMatters.map((m) => (
+              <MatterChip key={m.id} label={m.name} selected />
+            ))}
+          </View>
         )}
       </Section>
 
+      <Section title="Joined and standing with" note="Only you can see this.">
+        {taps.isPending ? <Skeleton variant="row" /> : taps.isError ? <ErrorState onRetry={() => taps.refetch()} /> : null}
+      </Section>
+    </>
+  );
+
+  const footer = (
+    <>
       <View style={styles.links}>
-        <ListLink label="Privacy policy" onPress={() => Linking.openURL(privacyUrl)} />
-        <ListLink label="Terms" onPress={() => Linking.openURL(termsUrl)} />
-        <ListLink label="Contact" onPress={() => Linking.openURL(`mailto:${GRIEVANCE_EMAIL}`)} />
+        <ListLink label="Community guidelines" onPress={() => router.push('/guidelines')} />
+        <ListLink label="Privacy policy" onPress={() => router.push('/privacy')} />
+        <ListLink label="Terms" onPress={() => router.push('/terms')} />
+        <ListLink label="Contact" onPress={() => router.push('/contact')} />
         <ListLink label="Sign out" onPress={() => void signOut()} />
       </View>
-
       <DeleteAccount />
+    </>
+  );
+
+  // One FlatList for the whole screen: the Taps list is the data, everything
+  // else is header and footer (UI guide 8: lists use FlatList, not .map()).
+  const rows = taps.data?.filter((t) => t.post) ?? [];
+  return (
+    <Screen>
+      <FlatList
+        data={rows}
+        keyExtractor={(t) => t.post_id}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={
+          taps.isSuccess ? (
+            <Text variant="body" tone="secondary">
+              Nothing yet. When you join something or stand with it, it shows up here.
+            </Text>
+          ) : undefined
+        }
+        renderItem={({ item: t }) => (
+          <Pressable
+            onPress={() => router.push(`/post/${t.post_id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.post!.title}. ${t.post!.type === 'action' ? 'Joined' : 'Standing with'}. Open post.`}
+            style={styles.tapRow}
+          >
+            <Text variant="body" style={styles.flex} numberOfLines={2}>
+              {t.post!.title}
+            </Text>
+            <Text variant="meta" tone="secondary">
+              {t.post!.type === 'action' ? 'Joined' : 'Standing with'}
+            </Text>
+          </Pressable>
+        )}
+        showsVerticalScrollIndicator={false}
+      />
     </Screen>
   );
 }
