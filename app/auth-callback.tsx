@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Button, Screen, Text } from '../src/components';
 import { completeSignInFromUrl } from '../src/lib/emailSignIn';
 import { useSession } from '../src/hooks/useSession';
 import { takeReturnTo } from '../src/lib/returnTo';
-import { colors, space } from '../src/theme/tokens';
+import { space } from '../src/theme/tokens';
 
 /** Where magic links and web Google sign-in land. */
 export default function AuthCallback() {
@@ -42,8 +42,11 @@ export default function AuthCallback() {
 
   return (
     <Screen>
+      {/* A calm line, not a full-screen spinner (UI guide section 6). */}
       <View style={styles.center}>
-        <ActivityIndicator color={colors.ink} accessibilityLabel="Signing you in" />
+        <Text variant="body" tone="secondary" style={styles.text} accessibilityLiveRegion="polite">
+          Signing you in…
+        </Text>
       </View>
     </Screen>
   );
