@@ -31,7 +31,8 @@ export default function MatterScreen() {
           <Text variant="title" accessibilityRole="header" numberOfLines={1}>
             {matter?.name ?? ''}
           </Text>
-          {profile.data?.area ? (
+          {/* "Near you · Elsewhere" reads oddly, so only show real areas. */}
+          {profile.data?.area && profile.data.area !== 'Elsewhere' ? (
             <Text variant="meta" tone="secondary">
               Near you · {profile.data.area}
             </Text>
