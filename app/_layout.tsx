@@ -19,7 +19,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 initSentry();
 
 // Routes anyone can open, signed in or not.
-const PUBLIC_ROUTES = new Set(['post', 'auth-callback', 'privacy', 'terms', 'contact', '+not-found']);
+const PUBLIC_ROUTES = new Set(['post', 'auth-callback', 'privacy', 'terms', 'contact', 'guidelines', '+not-found']);
 
 /**
  * The sign-in gate. No session → Welcome. Session but no matters → matters.
