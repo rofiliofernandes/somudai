@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { aspect, colors, radius, space } from '../theme/tokens';
+import { aspect, colors, radius, space, stroke } from '../theme/tokens';
 import { metaLine } from '../lib/format';
 import { countLabel } from '../lib/tapWording';
 import type { FeedPost } from '../types/db';
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: stroke.card,
     borderColor: colors.border,
     overflow: 'hidden',
   },
