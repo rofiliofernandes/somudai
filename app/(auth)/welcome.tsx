@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Button, PostImage, Text } from '../../src/components';
 import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
 import { isValidEmail, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
-import { privacyUrl, termsUrl } from '../../src/config/site';
 import { colors, radius, screenPadding, size, space, touch, type as typeTokens } from '../../src/theme/tokens';
 
 // The coastal photo lives in the post-images bucket so no photo is bundled
@@ -165,11 +164,11 @@ export default function Welcome() {
 
             <Text variant="meta" tone="secondary" style={styles.legal}>
               By continuing you agree to our{' '}
-              <Text variant="meta" style={styles.link} onPress={() => Linking.openURL(termsUrl)} accessibilityRole="link">
+              <Text variant="meta" style={styles.link} onPress={() => router.push('/terms')} accessibilityRole="link">
                 Terms
               </Text>{' '}
               and{' '}
-              <Text variant="meta" style={styles.link} onPress={() => Linking.openURL(privacyUrl)} accessibilityRole="link">
+              <Text variant="meta" style={styles.link} onPress={() => router.push('/privacy')} accessibilityRole="link">
                 Privacy Policy
               </Text>
             </Text>
