@@ -184,7 +184,7 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { flexGrow: 1 },
-  photoWrap: { height: '60%', minHeight: 280, backgroundColor: colors.skeleton },
+  photoWrap: { height: '60%', minHeight: 280, backgroundColor: colors.border },
   content: { flex: 1, paddingHorizontal: screenPadding, paddingTop: space.xl, paddingBottom: space.xl },
   sub: { marginTop: space.sm },
   actions: { marginTop: space.xl, gap: space.md },

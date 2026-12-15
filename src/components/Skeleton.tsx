@@ -4,7 +4,7 @@ import { aspect, colors, radius, space } from '../theme/tokens';
 type Props = { variant: 'card' | 'row' | 'detail' };
 
 const Block = ({ w, h, r = 6 }: { w: number | `${number}%`; h: number; r?: number }) => (
-  <View style={{ width: w, height: h, borderRadius: r, backgroundColor: colors.skeleton }} />
+  <View style={{ width: w, height: h, borderRadius: r, backgroundColor: colors.border }} />
 );
 
 /** Grey placeholder blocks in the shape of the real content. No spinners. */
@@ -22,7 +22,7 @@ export function Skeleton({ variant }: Props) {
   }
   return (
     <View style={styles.card} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={{ aspectRatio: variant === 'detail' ? aspect.detail : aspect.card, backgroundColor: colors.skeleton, borderRadius: variant === 'detail' ? 0 : radius.photo }} />
+      <View style={{ aspectRatio: variant === 'detail' ? aspect.detail : aspect.card, backgroundColor: colors.border, borderRadius: variant === 'detail' ? 0 : radius.photo }} />
       <View style={styles.cardText}>
         <Block w="45%" h={12} />
         <Block w="85%" h={18} />

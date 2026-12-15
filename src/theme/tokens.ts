@@ -11,7 +11,6 @@ export const colors = {
   accentSoft: '#E8F2EC', // selected chip background, joined button background
   danger: '#B3261E', // errors, delete account
   onInk: '#FFFFFF', // text on the black button
-  skeleton: '#EFEDE8', // loading placeholders (derived from border)
 } as const;
 
 export type ColorToken = keyof typeof colors;
@@ -48,6 +47,34 @@ export const touch = {
   minSize: 44,
 } as const;
 
+/** Line weights. Cards use a 1px border; dividers stay hairline-thin. */
+export const stroke = {
+  card: 1,
+} as const;
+
+/** Fixed sizes for controls, icons and photos. */
+export const size = {
+  tapSm: 36, // TapButton in lists (tap area is still 44 via hitSlop)
+  tapLg: 48, // TapButton on post detail
+  button: 52, // full-width Button
+  iconSm: 16, // ticks, pins, calendar
+  iconMd: 20, // chevrons
+  iconLg: 22, // tab bar, floating buttons
+  iconXl: 24, // back arrows
+  thumb: 56, // Explore and PostRow thumbnails
+  avatar: 72, // Profile
+  radio: 22, // radio ring
+  radioDot: 10, // radio dot
+  welcomePhotoMin: 280, // Welcome photo never shorter than this
+  welcomeFade: 120, // height of the fade from photo into bg
+  tapMessageMax: 220, // width of the "already started" message under a Tap button
+} as const;
+
+/** Web: content is centred and never wider than this (UI guide section 8). */
+export const layout = {
+  webMaxWidth: 640,
+} as const;
+
 export const aspect = {
   card: 4 / 3,
   detail: 16 / 10,
@@ -60,6 +87,8 @@ export const motion = {
 } as const;
 
 export const fontFamily = {
-  // System font: San Francisco on iOS, Roboto on Android, Inter on web.
-  web: 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  // System font on iOS (SF) and Android (Roboto); Inter on web, loaded in
+  // app/_layout.tsx. Each weight is its own family name on the web.
+  webRegular: 'Inter_400Regular',
+  webSemiBold: 'Inter_600SemiBold',
 } as const;

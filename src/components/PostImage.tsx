@@ -16,7 +16,7 @@ export function PostImage({ path, aspectRatio, size, rounded = 0, style }: Props
   const uri = imageUrl(path);
   const shape: ViewStyle = size ? { width: size, height: size } : { width: '100%', aspectRatio };
   return (
-    <View style={[shape, { borderRadius: rounded, overflow: 'hidden', backgroundColor: colors.skeleton }, style]}>
+    <View style={[shape, { borderRadius: rounded, overflow: 'hidden', backgroundColor: colors.border }, style]}>
       {uri ? (
         <Image
           source={{ uri }}
