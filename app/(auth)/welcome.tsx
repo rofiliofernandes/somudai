@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSh
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, PostImage, Text } from '../../src/components';
-import { signInWithGoogle } from '../../src/lib/googleSignIn';
+import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
 import { isValidEmail, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
 import { privacyUrl, termsUrl } from '../../src/config/site';
@@ -82,10 +82,13 @@ export default function Welcome() {
                   Turn care into action.
                 </Text>
                 <View style={styles.actions}>
-                  <Button label="Continue with Google" onPress={google} loading={busy === 'google'} />
+                  {isGoogleSignInAvailable ? (
+                    <Button label="Continue with Google" onPress={google} loading={busy === 'google'} />
+                  ) : null}
                   <Button
                     label="Continue with email"
-                    variant="secondary"
+                    // Email is the main button when Google isn't set up yet.
+                    variant={isGoogleSignInAvailable ? 'secondary' : 'primary'}
                     onPress={() => {
                       setError(null);
                       setMode('email');

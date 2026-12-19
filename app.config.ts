@@ -2,6 +2,13 @@ import type { ExpoConfig } from 'expo/config';
 import site from './site.config.json';
 
 // The domain lives only in site.config.json. Change it there.
+//
+// Env: EXPO_PUBLIC_* values are read from process.env at build time. On EAS
+// they come from the EAS environment named in eas.json (preview -> dev
+// Supabase); locally they come from .env. Nothing secret goes in EXPO_PUBLIC_.
+
+// Paste the ID that `eas init` prints here (one line, not secret).
+const EAS_PROJECT_ID = '';
 const config: ExpoConfig = {
   name: 'Somudai',
   slug: 'somudai',
@@ -18,6 +25,9 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'app.somudai',
+    // Starting value only: eas.json uses appVersionSource "remote", so EAS
+    // keeps the real versionCode on its servers and bumps it for production.
+    versionCode: 1,
     adaptiveIcon: {
       backgroundColor: '#FAFAF8',
       foregroundImage: './assets/android-icon-foreground.png',
@@ -63,13 +73,16 @@ const config: ExpoConfig = {
         ]
       : []),
     'expo-localization',
-    '@sentry/react-native',
+    // Upload source maps to Sentry only when a SENTRY_AUTH_TOKEN exists;
+    // without one the upload step would fail the Android build.
+    ['@sentry/react-native', { disableAutoUpload: !process.env.SENTRY_AUTH_TOKEN }],
   ],
   experiments: {
     typedRoutes: true,
   },
   extra: {
     domain: site.domain,
+    ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}),
   },
 };
 
