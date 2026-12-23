@@ -11,6 +11,7 @@ import { formatShortDate, formatTime } from '../../src/lib/format';
 import { confirmationLine, countLabel, hasStarted, tapState } from '../../src/lib/tapWording';
 import { track } from '../../src/lib/analytics';
 import { postUrl } from '../../src/config/site';
+import { matterArt } from '../../src/config/art';
 import type { FeedPost } from '../../src/types/db';
 import { aspect, colors, radius, screenPadding, size, space, touch } from '../../src/theme/tokens';
 
@@ -76,7 +77,7 @@ function PostDetailContent({ post }: { post: FeedPost }) {
     <View style={styles.root}>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }}>
         <View>
-          <PostImage path={post.image_path} aspectRatio={aspect.detail} />
+          <PostImage path={post.image_path} fallback={matterArt(post.matter_name)} aspectRatio={aspect.detail} />
           <View style={[styles.floating, { top: insets.top + space.sm }]}>
             <FloatingButton icon="arrow-back" label="Back" onPress={goBack} />
             <FloatingButton icon="share-outline" label="Share" onPress={share} />

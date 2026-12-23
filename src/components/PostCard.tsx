@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { aspect, colors, radius, space, stroke } from '../theme/tokens';
 import { metaLine } from '../lib/format';
+import { matterArt } from '../config/art';
 import { countLabel } from '../lib/tapWording';
 import type { FeedPost } from '../types/db';
 import { PostImage } from './PostImage';
@@ -22,7 +23,7 @@ export function PostCard({ post, onOpen, source = 'home' }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${post.title}. ${metaLine(post)}. Open post.`}
       >
-        <PostImage path={post.image_path} aspectRatio={aspect.card} />
+        <PostImage path={post.image_path} fallback={matterArt(post.matter_name)} aspectRatio={aspect.card} />
         <View style={styles.body}>
           <Text variant="meta" tone="secondary" numberOfLines={1}>
             {metaLine(post)}
