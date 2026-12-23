@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { Stack, router, useGlobalSearchParams, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,14 +11,15 @@ import { SessionProvider, useSession } from '../src/hooks/useSession';
 import { useProfile } from '../src/hooks/useProfile';
 import { useMyMatters } from '../src/hooks/useMatters';
 import { takeReturnTo } from '../src/lib/returnTo';
-import { colors } from '../src/theme/tokens';
+import { colors, layout } from '../src/theme/tokens';
+import { appFonts } from '../src/lib/fonts';
 import { initSentry, Sentry } from '../src/lib/sentry';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 initSentry();
 
 // Routes anyone can open, signed in or not.
-const PUBLIC_ROUTES = new Set(['post', 'auth-callback', 'privacy', 'terms', 'contact', '+not-found']);
+const PUBLIC_ROUTES = new Set(['post', 'auth-callback', 'privacy', 'terms', 'contact', 'guidelines', '+not-found']);
 
 /**
  * The sign-in gate. No session → Welcome. Session but no matters → matters.
@@ -72,23 +75,41 @@ function Gate() {
 }
 
 function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(appFonts);
+  // Web: wait for Inter (a moment) so text doesn't jump; if it fails, use the fallback font.
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <StatusBar style="dark" />
           <Gate />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(onboarding)" />
-            <Stack.Screen name="post/[id]" />
-            <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-          </Stack>
+          <View style={styles.page}>
+            <View style={styles.column}>
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="(auth)" />
+                <Stack.Screen name="(onboarding)" />
+                <Stack.Screen name="post/[id]" />
+                <Stack.Screen name="edit-profile" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+              </Stack>
+            </View>
+          </View>
         </SessionProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.bg },
+  // On the web the app is a centred column (UI guide: max width 640) so it
+  // never stretches across a desktop screen. Phones are unaffected.
+  column:
+    Platform.OS === 'web'
+      ? { flex: 1, width: '100%', maxWidth: layout.webMaxWidth, alignSelf: 'center' }
+      : { flex: 1 },
+});
 
 export default Sentry.wrap(RootLayout);

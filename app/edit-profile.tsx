@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, RadioRow, Screen, Text } from '../src/components';
+import { Button, EmptyState, ErrorState, RadioRow, Screen, Skeleton, Text } from '../src/components';
 import { useProfile, useUpdateProfile } from '../src/hooks/useProfile';
 import { AREAS } from '../src/config/areas';
 import type { Profile } from '../src/types/db';
@@ -12,7 +12,27 @@ const BIO_MAX = 160; // matches the check in 0001_init.sql
 /** A simple form: name, one-line bio, area. */
 export default function EditProfile() {
   const profile = useProfile();
-  if (!profile.data) return <Screen>{null}</Screen>;
+  if (profile.isPending) {
+    return (
+      <Screen>
+        <Skeleton variant="profile" />
+      </Screen>
+    );
+  }
+  if (profile.isError) {
+    return (
+      <Screen>
+        <ErrorState onRetry={() => profile.refetch()} />
+      </Screen>
+    );
+  }
+  if (!profile.data) {
+    return (
+      <Screen>
+        <EmptyState message="We couldn't find your profile." action={{ label: 'Back', onPress: () => router.back() }} />
+      </Screen>
+    );
+  }
   // Keyed so the form starts from the saved profile.
   return <EditProfileForm key={profile.data.id} profile={profile.data} />;
 }

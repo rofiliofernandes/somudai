@@ -9,7 +9,7 @@ import { usePosts } from '../../../src/hooks/usePosts';
 import { usePostViewTracking } from '../../../src/hooks/usePostViewTracking';
 import { track } from '../../../src/lib/analytics';
 import type { FeedPost } from '../../../src/types/db';
-import { colors, space, touch } from '../../../src/theme/tokens';
+import { colors, size, space, touch } from '../../../src/theme/tokens';
 
 export default function MatterScreen() {
   const { matter: slug } = useLocalSearchParams<{ matter: string }>();
@@ -25,13 +25,14 @@ export default function MatterScreen() {
     <Screen>
       <View style={styles.header}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/explore'))} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="arrow-back" size={size.iconXl} color={colors.ink} />
         </Pressable>
         <View style={styles.titles}>
           <Text variant="title" accessibilityRole="header" numberOfLines={1}>
             {matter?.name ?? ''}
           </Text>
-          {profile.data?.area ? (
+          {/* "Near you · Elsewhere" reads oddly, so only show real areas. */}
+          {profile.data?.area && profile.data.area !== 'Elsewhere' ? (
             <Text variant="meta" tone="secondary">
               Near you · {profile.data.area}
             </Text>

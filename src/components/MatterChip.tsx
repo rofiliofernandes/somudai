@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space, touch } from '../theme/tokens';
+import { colors, radius, size, space, touch } from '../theme/tokens';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -14,7 +14,7 @@ type Props = {
 export function MatterChip({ label, selected = false, onPress }: Props) {
   const content = (
     <View style={styles.row}>
-      {selected ? <Ionicons name="checkmark" size={16} color={colors.accent} style={styles.tick} /> : null}
+      {selected ? <Ionicons name="checkmark" size={size.iconSm} color={colors.accent} style={styles.tick} /> : null}
       <Text variant="body" style={{ color: selected ? colors.accent : colors.ink }}>
         {label}
       </Text>

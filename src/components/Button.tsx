@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { colors, radius, space, touch } from '../theme/tokens';
+import * as Haptics from 'expo-haptics';
+import { colors, radius, size, space } from '../theme/tokens';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -21,7 +22,11 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
   const fg = variant === 'primary' ? colors.onInk : variant === 'danger' ? colors.danger : colors.ink;
   return (
     <PressableScale
-      onPress={onPress}
+      onPress={() => {
+        // A light haptic with the press scale (UI guide: Motion).
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        onPress();
+      }}
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
@@ -44,7 +49,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: touch.minSize + 8,
+    minHeight: size.button,
     borderRadius: radius.pill,
     paddingHorizontal: space.xl,
     justifyContent: 'center',

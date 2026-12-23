@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ErrorState, PostImage, Screen, Skeleton, Text } from '../../../src/components';
+import { EmptyState, ErrorState, PostImage, Screen, Skeleton, Text } from '../../../src/components';
 import { useMatters, useMyMatters } from '../../../src/hooks/useMatters';
 import type { Matter } from '../../../src/types/db';
-import { colors, space, touch } from '../../../src/theme/tokens';
+import { colors, radius, size, space, touch } from '../../../src/theme/tokens';
 
 /** One row per matter, your chosen matters first. No filters, grids or search. */
 export default function ExploreIndex() {
@@ -31,7 +31,12 @@ export default function ExploreIndex() {
       ) : matters.isError ? (
         <ErrorState onRetry={() => matters.refetch()} />
       ) : (
-        <FlatList data={ordered} keyExtractor={(m) => String(m.id)} renderItem={({ item }) => <MatterRow matter={item} />} />
+        <FlatList
+          data={ordered}
+          keyExtractor={(m) => String(m.id)}
+          renderItem={({ item }) => <MatterRow matter={item} />}
+          ListEmptyComponent={<EmptyState message="No matters yet. They'll appear here as they're added." />}
+        />
       )}
     </Screen>
   );
@@ -45,12 +50,12 @@ function MatterRow({ matter }: { matter: Matter }) {
       accessibilityLabel={`${matter.name}. Open matter.`}
       style={styles.row}
     >
-      <PostImage path={matter.image_path} size={56} rounded={16} />
+      <PostImage path={matter.image_path} size={size.thumb} rounded={radius.photo} />
       <Text variant="headline" style={styles.name}>
         {matter.name}
       </Text>
       <View style={styles.chevron}>
-        <Ionicons name="chevron-forward" size={20} color={colors.inkSecondary} />
+        <Ionicons name="chevron-forward" size={size.iconMd} color={colors.inkSecondary} />
       </View>
     </Pressable>
   );
