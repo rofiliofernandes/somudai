@@ -72,3 +72,9 @@ In the app, PostgREST passes the exception text through as `error.message`. `use
 
 - **"verified" is not shown** next to organisers. The schema has no verified flag yet, and showing it without one would break rule 2. Add a column when verification exists.
 - **The Welcome photo is loaded from the bucket** (`post-images/welcome/coast.jpg`), not bundled, so no stock photo was invented for it.
+
+## Sign-in emails and link handling (review)
+
+- `supabase/templates/confirm-signup.html` and `magic-link.html` are the sign-in emails (written by `scripts/make-emails.py`). They change nothing until pasted into Supabase > Authentication > Emails. They use only `{{ .ConfirmationURL }}` and `{{ .SiteURL }}`; pictures come from `public/email/` on our own site, with no tracking.
+- `app/auth-callback.tsx`: on the web, an expired, used or wrong-browser link now says so and offers a new one. Before, it stayed on "Signing you in…" forever.
+- `src/lib/emailSignIn.ts`: a clear message when Supabase's email limit is reached. What is sent to Supabase, and the redirect address, are unchanged.
