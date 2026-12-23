@@ -11,3 +11,6 @@ export async function signInWithGoogle(): Promise<boolean> {
 }
 
 export async function signOutOfGoogle(): Promise<void> {}
+
+// Same rule as on phones: no Google client ID in the build, no Google button.
+export const isGoogleSignInAvailable = !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;

@@ -37,3 +37,9 @@ export async function signOutOfGoogle(): Promise<void> {
   if (!configured) return;
   await GoogleSignin.signOut().catch(() => {});
 }
+
+/**
+ * Google sign-in is shown only once it's set up: the web client ID is in the
+ * build's environment. Until then the button is hidden, never left broken.
+ */
+export const isGoogleSignInAvailable = !!env.googleWebClientId;

@@ -2,10 +2,16 @@ import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { supabase } from './supabase';
 
-/** somudai://auth-callback on phones (exp://… in Expo Go), /auth-callback on web. */
+/**
+ * Where the magic link sends people back to:
+ * - web: https://<this site>/auth-callback
+ * - installed app (preview/production build): somudai://auth-callback
+ * - Expo Go / dev client: whatever URL Expo gives this session (exp://…)
+ * Each one must be in Supabase → Auth → URL Configuration → Redirect URLs.
+ */
 export function authCallbackUrl(): string {
   if (Platform.OS === 'web') return `${window.location.origin}/auth-callback`;
-  return Linking.createURL('auth-callback');
+  return Linking.createURL('auth-callback', { scheme: 'somudai' });
 }
 
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
