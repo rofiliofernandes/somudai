@@ -88,9 +88,10 @@ Rules:
 ## 5. Screens
 
 ### Welcome (signed out)
-- Full-bleed picture of a Goa shoreline from above, people hand in hand along the water. The sand fades softly into `bg`, so the form sits on the beach.
+- Full-bleed picture of Goa from above, always people doing something together. The ground fades softly into `bg`, so the form sits in the scene.
+- Six scenes, a different one each visit: the shore, hauling in the rampon net, planting rice, a footbridge, a village table, a town meeting. `/welcome?scene=shore|rampon|paddies|river|lane|square` shows one.
 - Phones: picture on top (about half the screen), form below. From 1024 px wide: picture fills the left 60%, form on the right. Welcome is the one screen not held to the 640 column.
-- White wave mark + "Somudai" over the sea, top left.
+- White wave mark + "Somudai", top left, always over a dark part of the picture.
 - `hero` (36 / 40; 48 / 52 from 1280 px): **See what matters. Connect. Tap.**
 - `body`, `inkSecondary`: **Turn care into action.**
 - Google set up: primary button (black) **Continue with Google**, secondary (outline) **Continue with email**, which opens the email field.
