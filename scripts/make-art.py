@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Draws Somudai's placeholder illustrations into assets/art/.
+"""Draws Somudai's artwork: Goa from above, always with people in it.
 
-Flat, calm scenes in the brand palette: one for Welcome and one per matter.
-They stand in until real photos exist. Re-run after editing:
-    pip install cairocffi pillow
+Writes the Welcome shorelines and one picture per matter to assets/art/, and
+the email header and logo to public/email/. Drawn in code, so nothing here is
+a photo of a real event. Photos uploaded for a post or matter always win.
+
+    pip install cairocffi pillow numpy
     python3 scripts/make-art.py
 """
 import math
@@ -11,299 +13,488 @@ import os
 import random
 
 import cairocffi as cairo
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'art')
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+ART = os.path.join(ROOT, 'assets', 'art')
+EMAIL = os.path.join(ROOT, 'public', 'email')
+PAGE = '#FAFAF8'  # colors.bg
 
-def hexc(h, a=1.0):
-    h = h.lstrip('#')
-    return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
+SHIRTS = ['#F6F1E4', '#E9A93A', '#C6492F', '#1E6E73', '#2E4B7A', '#E58A8F', '#2F7D4F', '#F6F1E4', '#D9672E', '#7A3B5E']
+SKIN = ['#8A5A3C', '#6E452E', '#A06B48', '#59382A']
+HAIR = ['#1D1715', '#2A1F1A', '#15110F', '#4A4642']
+SUN = (0.80, 0.60)  # the way shadows fall
 
-P = {
-    'sky': '#EEF2EE', 'skyWarm': '#F7EEDF', 'sun': '#F2D49B', 'sunRing': '#F6E3BE',
-    'sea1': '#B7D3CF', 'sea2': '#8DBAB5', 'sea3': '#66A09A', 'foam': '#F4F7F3',
-    'sand': '#EBDCC0', 'sand2': '#DFCBA6',
-    'green': '#2F7D4F', 'dgreen': '#245E3C', 'mgreen': '#5F9C74', 'lgreen': '#9DC3A3', 'hill': '#7FA88C',
-    'ink': '#1E2A24', 'terra': '#C27A57', 'terra2': '#A9644A', 'trunk': '#7A5B43',
-    'wall1': '#F4E7CB', 'wall2': '#E3EFE6', 'wall3': '#DCE6EE', 'wall4': '#F3D9CC', 'white': '#FBFAF6',
-    'paper': '#FFFFFF', 'line': '#D8D4CA', 'shadow': '#000000',
-}
+rgb = lambda h: tuple(int(h.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
-def canvas(w, h):
-    s = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
-    c = cairo.Context(s)
-    c.set_line_join(cairo.LINE_JOIN_ROUND)
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    return s, c
 
-def fill(c, col, a=1.0):
-    c.set_source_rgba(*hexc(P.get(col, col), a))
-    c.fill()
+# ---------------------------------------------------------------- ground
 
-def rect(c, x, y, w, h, col, a=1.0):
-    c.rectangle(x, y, w, h)
-    fill(c, col, a)
+def noise(w, h, cx, cy, seed, octaves=3):
+    """Soft noise in about -1..1; cx and cy are blob sizes in pixels."""
+    r = np.random.default_rng(seed)
+    out, amp, total = np.zeros((h, w), np.float32), 1.0, 0.0
+    for _ in range(octaves):
+        gw, gh = max(2, int(w / cx) + 2), max(2, int(h / cy) + 2)
+        g = Image.fromarray(r.uniform(-1, 1, (gh, gw)).astype(np.float32), 'F')
+        out += amp * np.asarray(g.resize((w, h), Image.BICUBIC))
+        total += amp
+        amp *= 0.5
+        cx, cy = max(2, cx / 2), max(2, cy / 2)
+    return out / total * 1.6
 
-def rrect(c, x, y, w, h, r, col, a=1.0):
-    c.new_sub_path()
-    c.arc(x + w - r, y + r, r, -math.pi / 2, 0)
-    c.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-    c.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
-    c.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
-    c.close_path()
-    fill(c, col, a)
 
-def circle(c, x, y, r, col, a=1.0):
-    c.arc(x, y, r, 0, 2 * math.pi)
-    fill(c, col, a)
+def ramp(d, stops):
+    xs = [s[0] for s in stops]
+    cols = np.array([rgb(s[1]) for s in stops], np.float32)
+    return np.stack([np.interp(d, xs, cols[:, i]) for i in range(3)], -1).astype(np.float32)
 
-def band(c, w, h, y, amp, waves, phase, col, a=1.0):
-    """Area below a smooth wavy line at height y."""
-    c.move_to(0, h)
-    steps = 120
-    for i in range(steps + 1):
-        x = w * i / steps
-        c.line_to(x, y + amp * math.sin(2 * math.pi * waves * i / steps + phase))
-    c.line_to(w, h)
-    c.close_path()
-    fill(c, col, a)
 
-def hill(c, w, h, base, peaks, col, a=1.0):
-    """Rolling hill line through (x, y) peaks, filled to the bottom."""
-    c.move_to(0, h)
-    c.line_to(0, base)
-    px, py = 0, base
-    for x, y in peaks + [(w, base)]:
-        mx = (px + x) / 2
-        c.curve_to(mx, py, mx, y, x, y)
-        px, py = x, y
-    c.line_to(w, h)
-    c.close_path()
-    fill(c, col, a)
+def mix(img, col, a):
+    a = np.clip(a, 0, 1)[..., None]
+    return img * (1 - a) + np.array(rgb(col), np.float32) * a
 
-def tree(c, x, ground, size, canopy='mgreen', dark='dgreen'):
-    rect(c, x - size * 0.06, ground - size * 0.9, size * 0.12, size * 0.9, 'trunk')
-    circle(c, x, ground - size * 1.05, size * 0.5, canopy)
-    circle(c, x - size * 0.32, ground - size * 0.85, size * 0.34, canopy)
-    circle(c, x + size * 0.32, ground - size * 0.88, size * 0.36, canopy)
-    circle(c, x + size * 0.12, ground - size * 1.25, size * 0.3, dark, 0.35)
 
-def palm(c, x, ground, height, lean, frond='dgreen'):
-    top_x, top_y = x + lean, ground - height
-    c.move_to(x - 10, ground)
-    c.curve_to(x - 6, ground - height * 0.4, top_x - 14, top_y + height * 0.3, top_x - 6, top_y)
-    c.line_to(top_x + 6, top_y)
-    c.curve_to(top_x - 2, top_y + height * 0.3, x + 6, ground - height * 0.4, x + 10, ground)
-    c.close_path()
-    fill(c, 'trunk')
-    for ang, ln in [(-170, 1.0), (-140, 1.1), (-105, 0.8), (-70, 1.05), (-35, 1.1), (-5, 0.95), (-200, 0.8)]:
-        a = math.radians(ang)
-        L = height * 0.42 * ln
-        ex, ey = top_x + math.cos(a) * L, top_y + math.sin(a) * L + L * 0.35
-        nx, ny = -math.sin(a), math.cos(a)
-        cx, cy = top_x + math.cos(a) * L * 0.5, top_y + math.sin(a) * L * 0.5 - L * 0.12
-        wdt = L * 0.16
-        c.move_to(top_x, top_y)
-        c.curve_to(cx + nx * wdt, cy + ny * wdt, cx + nx * wdt, cy + ny * wdt, ex, ey)
-        c.curve_to(cx - nx * wdt * 0.4, cy - ny * wdt * 0.4, cx - nx * wdt * 0.4, cy - ny * wdt * 0.4, top_x, top_y)
-        fill(c, frond)
-    circle(c, top_x, top_y + 4, height * 0.035, 'trunk')
+# ---------------------------------------------------------------- drawing
 
-def birds(c, pts, s):
-    c.set_source_rgba(*hexc(P['ink'], 0.45))
-    c.set_line_width(s * 0.14)
-    for x, y in pts:
-        c.move_to(x - s, y)
-        c.curve_to(x - s * 0.6, y - s * 0.5, x - s * 0.2, y - s * 0.4, x, y)
-        c.curve_to(x + s * 0.2, y - s * 0.4, x + s * 0.6, y - s * 0.5, x + s, y)
-        c.stroke()
+class Scene:
+    """A painted ground, a soft shadow layer, and crisp shapes on top."""
 
-def window(c, x, y, w, h, frame='white', glass='#9FB8C2', arch=True):
-    rrect(c, x - 6, y - 6, w + 12, h + 12, 6, frame)
-    if arch:
-        c.move_to(x, y + w / 2)
-        c.arc(x + w / 2, y + w / 2, w / 2, math.pi, 0)
-        c.line_to(x + w, y + h)
-        c.line_to(x, y + h)
-        c.close_path()
-        fill(c, glass)
-    else:
-        rect(c, x, y, w, h, glass)
+    def __init__(self, ground):
+        self.ground = ground
+        self.h, self.w = ground.shape[:2]
+        self.surfaces = [cairo.ImageSurface(cairo.FORMAT_ARGB32, self.w, self.h) for _ in range(2)]
+        self.s, self.c = (cairo.Context(x) for x in self.surfaces)
+        for c in (self.s, self.c):
+            c.set_line_cap(cairo.LINE_CAP_ROUND)
+            c.set_line_join(cairo.LINE_JOIN_ROUND)
+        self.s.set_source_rgba(0, 0, 0, 1)
 
-def roof(c, x, y, w, overhang, height, col='terra'):
-    c.move_to(x - overhang, y)
-    c.line_to(x + w / 2, y - height)
-    c.line_to(x + w + overhang, y)
-    c.close_path()
-    fill(c, col)
+    def col(self, hexcol, a=1.0):
+        r, g, b = rgb(hexcol)
+        self.c.set_source_rgba(r / 255, g / 255, b / 255, a)
 
-def save(surface, name, w, h):
-    os.makedirs(OUT, exist_ok=True)
-    img = Image.frombuffer('RGBA', (w, h), bytes(surface.get_data()), 'raw', 'BGRA', 0, 1).convert('RGB')
-    path = os.path.join(OUT, name)
-    img.save(path, 'JPEG', quality=84, progressive=True)
-    print(path, os.path.getsize(path) // 1024, 'KB')
+    def dot(self, x, y, r, col, a=1.0):
+        self.col(col, a)
+        self.c.arc(x, y, r, 0, 2 * math.pi)
+        self.c.fill()
 
-# ---------------------------------------------------------------- scenes
+    def poly(self, pts, col, a=1.0):
+        self.col(col, a)
+        self.c.move_to(*pts[0])
+        for p in pts[1:]:
+            self.c.line_to(*p)
+        self.c.close_path()
+        self.c.fill()
 
-def welcome():
-    W = H = 1200
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'skyWarm')
-    rect(c, 0, 0, W, 420, 'sky')
-    circle(c, 640, 430, 150, 'sunRing')
-    circle(c, 640, 430, 105, 'sun')
-    hill(c, W, H, 560, [(140, 470), (330, 520), (520, 545)], 'hill')
-    hill(c, W, H, 590, [(220, 540), (470, 575)], 'mgreen', 0.75)
-    band(c, W, H, 575, 5, 3, 0.4, 'sea1')
-    band(c, W, H, 640, 7, 2.5, 1.3, 'sea2')
-    band(c, W, H, 725, 9, 2, 2.2, 'sea3')
-    for i, (x, y) in enumerate([(170, 610), (620, 660), (930, 700), (380, 760)]):
-        c.set_source_rgba(*hexc(P['foam'], 0.7))
-        c.set_line_width(5)
-        c.move_to(x, y)
-        c.line_to(x + 70 + 20 * i, y)
-        c.stroke()
-    # boat
-    c.move_to(470, 690); c.line_to(600, 690); c.line_to(578, 712); c.line_to(492, 712); c.close_path(); fill(c, 'terra2')
-    c.move_to(532, 688); c.line_to(532, 610); c.line_to(578, 680); c.close_path(); fill(c, 'white')
-    # beach
-    c.move_to(0, H); c.line_to(0, 820)
-    c.curve_to(300, 770, 700, 800, W, 860); c.line_to(W, H); c.close_path(); fill(c, 'sand')
-    c.move_to(0, H); c.line_to(0, 930)
-    c.curve_to(400, 880, 800, 940, W, 960); c.line_to(W, H); c.close_path(); fill(c, 'sand2', 0.6)
-    c.set_source_rgba(*hexc(P['foam'], 0.9)); c.set_line_width(7)
-    c.move_to(0, 822); c.curve_to(300, 772, 700, 802, W, 862); c.stroke()
-    palm(c, 870, 905, 470, -70)
-    palm(c, 990, 930, 380, -30, 'green')
-    birds(c, [(300, 250), (350, 285), (420, 230)], 18)
-    save(s, 'welcome.jpg', W, H)
+    def line(self, pts, width, col, a=1.0):
+        self.col(col, a)
+        self.c.set_line_width(width)
+        self.c.move_to(*pts[0])
+        for p in pts[1:]:
+            self.c.line_to(*p)
+        self.c.stroke()
+
+    def shadow_line(self, a, b, width):
+        self.s.set_line_width(width)
+        self.s.move_to(*a)
+        self.s.line_to(*b)
+        self.s.stroke()
+
+    def shadow_poly(self, pts, drop):
+        """The shape swept along the sun's direction."""
+        for k in range(0, int(drop) + 1, 2):
+            self.s.move_to(pts[0][0] + SUN[0] * k, pts[0][1] + SUN[1] * k)
+            for p in pts[1:]:
+                self.s.line_to(p[0] + SUN[0] * k, p[1] + SUN[1] * k)
+            self.s.close_path()
+            self.s.fill()
+
+    def person(self, x, y, face, z, shirt=None, long=2.3):
+        """Someone from above: shoulders across `face`, head, long shadow."""
+        shirt = shirt or RND.choice(SHIRTS)
+        self.shadow_line((x, y), (x + SUN[0] * z * long, y + SUN[1] * z * long), z * 0.42)
+        hx, hy = x + SUN[0] * z * long, y + SUN[1] * z * long
+        self.s.arc(hx + SUN[0] * z * .25, hy + SUN[1] * z * .25, z * 0.25, 0, 2 * math.pi)
+        self.s.fill()
+        c = self.c
+        c.save()
+        c.translate(x, y)
+        c.rotate(face)
+        c.save()
+        c.scale(1, 0.56)
+        self.col(shirt)
+        c.arc(0, 0, z * 0.5, 0, 2 * math.pi)
+        c.fill()
+        c.restore()
+        c.restore()
+        self.dot(x - z * .03, y - z * .03, z * 0.235, RND.choice(HAIR))
+
+    def arms(self, a, b, z):
+        """Two people holding hands."""
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + z * 0.1
+        self.shadow_line((a[0] + SUN[0] * z, a[1] + SUN[1] * z), (b[0] + SUN[0] * z, b[1] + SUN[1] * z), z * 0.12)
+        self.line([a, (mx, my), b], z * 0.17, RND.choice(SKIN))
+
+    def tree(self, x, y, r, base='#2C6A45', lift=0.9):
+        """A round canopy: a clump of leaves, lit from the top left."""
+        self.s.arc(x + SUN[0] * r * lift, y + SUN[1] * r * lift, r, 0, 2 * math.pi)
+        self.s.fill()
+        b = np.array(rgb(base), float)
+        shade = lambda k: '#%02x%02x%02x' % tuple(int(v) for v in np.clip(b * k + (k > 1) * 14 * (k - 1) * 4, 0, 255))
+        for i in range(9):
+            t = i / 9 * 2 * math.pi + RND.random()
+            self.dot(x + math.cos(t) * r * .62, y + math.sin(t) * r * .62, r * RND.uniform(.36, .5), shade(.82))
+        self.dot(x, y, r * .8, shade(.95))
+        for i in range(26):
+            t, q = RND.uniform(0, 2 * math.pi), math.sqrt(RND.random()) * r * .78
+            px, py = x + math.cos(t) * q, y + math.sin(t) * q
+            lit = -((px - x) * SUN[0] + (py - y) * SUN[1]) / r
+            self.dot(px, py, r * RND.uniform(.13, .24), shade(1.0 + lit * .42), .9)
+
+    def palm(self, x, y, r, col='#2F7048'):
+        """A coconut palm crown from above."""
+        n, off = 11, RND.random()
+        for ctx, ox, oy in ((self.s, SUN[0] * r * 1.0, SUN[1] * r * 1.0), (self.c, 0, 0)):
+            for i in range(n):
+                t = (i + off) / n * 2 * math.pi
+                L = r * (0.86 + 0.2 * ((i * 7) % 5) / 5)
+                bend = 0.34
+                tip = (x + ox + math.cos(t + bend) * L, y + oy + math.sin(t + bend) * L)
+                for side, tone in ((1, col), (-1, '#4C9462')):
+                    if ctx is self.c:
+                        self.col(tone)
+                    m = (x + ox + math.cos(t + bend * .3 + side * .2) * L * .6, y + oy + math.sin(t + bend * .3 + side * .2) * L * .6)
+                    ctx.move_to(x + ox, y + oy)
+                    ctx.curve_to(*m, *m, *tip)
+                    q = (x + ox + math.cos(t + bend * .35) * L * .55, y + oy + math.sin(t + bend * .35) * L * .55)
+                    ctx.curve_to(*q, *q, x + ox, y + oy)
+                    ctx.fill()
+        self.dot(x, y, r * .1, '#7C5A35')
+
+    def boat(self, x, y, angle, L, hull='#C6492F', crew=2):
+        """A Goan fishing canoe with its outrigger."""
+        c = self.c
+        place = lambda u, v: (x + math.cos(angle) * u - math.sin(angle) * v, y + math.sin(angle) * u + math.cos(angle) * v)
+        for ctx, dx, dy in ((self.s, SUN[0] * L * .09, SUN[1] * L * .09), (c, 0, 0)):
+            for grow, col in ((1, '#F6F1E4'), (.88, hull), (.66, '#5B3A28')):
+                if ctx is c:
+                    self.col(col)
+                elif grow < 1:
+                    continue
+                a, b = place(-L / 2 * grow, 0), place(L / 2 * grow, 0)
+                p, q = place(0, -L * .15 * grow), place(0, L * .15 * grow)
+                ctx.move_to(a[0] + dx, a[1] + dy)
+                ctx.curve_to(p[0] + dx, p[1] + dy, p[0] + dx, p[1] + dy, b[0] + dx, b[1] + dy)
+                ctx.curve_to(q[0] + dx, q[1] + dy, q[0] + dx, q[1] + dy, a[0] + dx, a[1] + dy)
+                ctx.fill()
+        for u in (-.18, .18):
+            self.line([place(L * u, 0), place(L * u, L * .3)], L * .018, '#8A6A47')
+        self.line([place(-L * .32, L * .3), place(L * .32, L * .3)], L * .035, '#D9B98A')
+        for i in range(crew):
+            self.person(*place(L * (-.17 + .3 * i), 0), angle + math.pi / 2, L * .15, long=.5)
+
+    def roof(self, x, y, w, h, base='#B9583A', drop=34):
+        """A tiled hip roof."""
+        self.shadow_poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], drop)
+        k = min(w, h) / 2
+        a, b = ((x + k, y + h / 2), (x + w - k, y + h / 2)) if w >= h else ((x + w / 2, y + k), (x + w / 2, y + h - k))
+        tone = lambda f: '#%02x%02x%02x' % tuple(int(min(255, v * f)) for v in rgb(base))
+        tl, tr, br, bl = (x, y), (x + w, y), (x + w, y + h), (x, y + h)
+        faces = [([tl, tr, b, a], 1.16), ([bl, br, b, a], .82), ([tl, bl, a], 1.05), ([tr, br, b], .72)] if w >= h else \
+                [([tl, bl, b, a], 1.12), ([tr, br, b, a], .78), ([tl, tr, a], 1.2), ([bl, br, b], .84)]
+        for pts, f in faces:
+            self.poly(pts, tone(f))
+        # tile rows
+        self.c.save()
+        self.c.rectangle(x, y, w, h)
+        self.c.clip()
+        step = 9
+        for i in range(1, int(k / step) + 1):
+            o = i * step
+            self.col(tone(.6), .28)
+            self.c.set_line_width(1.6)
+            self.c.rectangle(x + o, y + o, max(0, w - 2 * o), max(0, h - 2 * o))
+            self.c.stroke()
+        self.c.restore()
+        for p, q in ((tl, a), (bl, a if w >= h else b), (tr, b if w >= h else a), (br, b), (a, b)):
+            self.line([p, q], 4, tone(1.32), .9)
+
+    def image(self, shade=0.36, grain=2.4, blur=1.6):
+        def arr(s):
+            return np.frombuffer(s.get_data(), np.uint8).reshape(self.h, self.w, 4)
+        sh = Image.fromarray(arr(self.surfaces[0])[..., 3]).filter(ImageFilter.GaussianBlur(blur))
+        sh = np.asarray(sh, np.float32)[..., None] / 255 * shade
+        img = self.ground * (1 - sh) + np.array([22, 40, 66], np.float32) * sh
+        top = arr(self.surfaces[1]).astype(np.float32)
+        img = img * (1 - top[..., 3:] / 255) + top[..., 2::-1]
+        img += np.random.default_rng(3).normal(0, grain, (self.h, self.w, 1)).astype(np.float32)
+        return img
+
+
+def save(img, path, quality=84):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(path, 'JPEG', quality=quality, progressive=True)
+    print(os.path.relpath(path, ROOT), os.path.getsize(path) // 1024, 'KB')
+
+
+# ---------------------------------------------------------------- shoreline
+
+def shoreline(w, h, side, shore_at, unit, gap_at, boats, fade, seed=11, palms=()):
+    """Sea on one side ('top' or 'left'), sand on the other, people hand in
+    hand along the water, and two more on their way to fill the gap."""
+    along, across = (w, h) if side == 'top' else (h, w)
+    t = np.arange(along) / unit
+    curve = shore_at * across + unit * (46 * np.sin(t / 235 + .6) + 20 * np.sin(t / 92 + 2.1))
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = (y, x.astype(int)) if side == 'top' else (x, y.astype(int))
+    stretch = (lambda a, b: (a, b)) if side == 'top' else (lambda a, b: (b, a))
+    n = lambda a, b, s, o=3: noise(w, h, *(max(3, q * unit) for q in stretch(a, b)), seed + s, o)
+    d = (u - curve[v]) / unit + 9 * n(90, 60, 1)
+
+    img = ramp(d, [(-900, '#0C4453'), (-560, '#115866'), (-330, '#1C7880'), (-170, '#3C9F9E'), (-75, '#7CC7BA'),
+                   (-18, '#BFE3D3'), (0, '#CDB48C'), (30, '#D6BF99'), (95, '#E8D8BB'), (330, '#F0E6D2')])
+    sea = smooth(6, -14, d)
+    img *= 1 + (.05 * n(130, 16, 2) + .035 * n(40, 7, 3))[..., None] * sea[..., None]
+    img *= 1 + (.022 * n(60, 60, 4) + .014 * n(9, 9, 5, 2))[..., None] * (1 - sea)[..., None]
+    lace = np.abs(n(26, 18, 6, 3))
+    # rows of breaking waves, then the wash at the edge
+    for at, thick, wob, s, strength in ((-440, 9, 40, 20, .55), (-275, 13, 34, 21, .8), (-128, 17, 24, 22, .95)):
+        e = d - at + wob * n(260, 200, s, 2)
+        there = smooth(-.35, .25, n(300, 400, s + 5, 2))
+        crest = np.exp(-np.abs(e) / thick) * (e < 0) + smooth(7, 0, e) * (e >= 0)
+        trail = smooth(-95, -8, e) * (e < 0) * smooth(.17, .02, lace) * .6
+        img = mix(img, '#F5FAF5', np.maximum(crest, trail) * there * strength)
+    img = mix(img, '#FBFDF9', smooth(-52, -10, d) * (d < 3) * np.maximum(smooth(.20, .03, lace), smooth(-13, -3, d)) * .95)
+    img = mix(img, '#B2966B', smooth(2, 6, d) * smooth(46, 12, d) * .35)
+
+    sc = Scene(img)
+    at = lambda s, off: (s, curve[int(np.clip(s, 0, along - 1))] + off * unit) if side == 'top' else \
+                        (curve[int(np.clip(s, 0, along - 1))] + off * unit, s)
+    z, step = 27 * unit, 31 * unit
+    prev, s, jitter = None, -step / 2, random.Random(5)
+    while s < along + step:
+        if abs(s / along - gap_at) * along < step * .95:
+            if prev:
+                sc.person(*prev[0], prev[1], z)
+            prev = None
+        else:
+            p = at(s, 74 + jitter.uniform(-3, 3))
+            q = at(s + 4, 74)
+            face = math.atan2(q[1] - at(s - 4, 74)[1], q[0] - at(s - 4, 74)[0])
+            if prev:
+                sc.arms(prev[0], p, z)
+                sc.person(*prev[0], prev[1], z)
+            prev = (p, face)
+            s += step * jitter.uniform(.94, 1.06)
+            continue
+        s += step
+    if prev:
+        sc.person(*prev[0], prev[1], z)
+    base = 0 if side == 'top' else math.pi / 2
+    for ds, off, turn in ((-12, 132, .5), (26, 158, .35), (150, 190, -.2), (176, 196, -.2), (-250, 178, .3)):
+        sc.person(*at(gap_at * along + ds * unit, off), base + turn, z * (.8 if ds == 26 else 1))
+    for bs, bo, ang, L in boats:
+        sc.boat(*at(bs * along, bo), ang, L * unit)
+    for ps, po, r in palms:
+        sc.palm(*at(ps * along, po), r * unit)
+    out = sc.image()
+    far = u / across
+    return mix(out, PAGE, smooth(fade[0], fade[1], far))
+
+
+# ---------------------------------------------------------------- matters (1200 x 900)
+
+W, H = 1200, 900
+
+
+def earth(stops, seed):
+    n = noise(W, H, 260, 260, seed) + .35 * noise(W, H, 30, 30, seed + 1)
+    return ramp(n, stops)
+
 
 def environment():
-    W, H = 1200, 900
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'sky')
-    circle(c, 950, 210, 85, 'sun')
-    hill(c, W, H, 470, [(200, 360), (520, 430), (820, 330), (1050, 400)], 'lgreen')
-    hill(c, W, H, 560, [(260, 480), (600, 540), (900, 470)], 'hill')
-    hill(c, W, H, 640, [(300, 600), (700, 650), (1000, 590)], 'mgreen')
-    # river
-    c.move_to(470, 640); c.curve_to(560, 700, 380, 760, 520, 900); c.line_to(760, 900)
-    c.curve_to(620, 790, 760, 700, 560, 640); c.close_path(); fill(c, 'sea2')
-    c.set_source_rgba(*hexc(P['foam'], 0.6)); c.set_line_width(4)
-    c.move_to(560, 760); c.line_to(620, 760); c.stroke()
-    for x, g, sz in [(150, 700, 150), (300, 760, 190), (880, 720, 170), (1040, 790, 210), (720, 650, 90)]:
-        tree(c, x, g, sz)
-    rect(c, 0, 840, W, 60, 'dgreen', 0.25)
-    birds(c, [(330, 200), (380, 230)], 16)
-    save(s, 'environment.jpg', W, H)
+    """Planting mangroves along a river."""
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    mid = 470 + 120 * np.sin(x / 210 + .5) - (x - 600) * .18
+    wide = 118 + 30 * np.sin(x / 150 + 2)
+    d = np.abs(y - mid) - wide + 10 * noise(W, H, 70, 70, 41)
+    img = ramp(d, [(-130, '#14606B'), (-60, '#2A8689'), (-12, '#74BFB1'), (0, '#A98C60'), (26, '#B99D70'), (60, '#6E8A50'), (120, '#4C7A4C')])
+    img *= 1 + (.05 * noise(W, H, 90, 14, 42))[..., None] * (d < 0)[..., None]
+    sc = Scene(img)
+    spots = [(RND.uniform(-20, W + 20), RND.uniform(-20, H + 20)) for _ in range(520)]
+    for tx, ty in sorted(spots, key=lambda p: p[1]):
+        xi = int(np.clip(tx, 0, W - 1))
+        gap = abs(ty - mid[0, xi]) - wide[0, xi]
+        if gap > 74:
+            sc.tree(tx, ty, RND.uniform(24, 46), RND.choice(['#2C6A45', '#37784A', '#1F5A40', '#4C8A4F']), .5)
+    for i in range(9):
+        px = 330 + i * 62
+        py = mid[0, px] + wide[0, px] + 26
+        sc.person(px, py + 12, .1, 25)
+        sc.tree(px + 26, py - 14, 9, '#5FA35A', .6)
+    sc.boat(470, mid[0, 470] - 6, -.15, 150)
+    sc.boat(880, mid[0, 880] + 20, .35, 120, '#E9A93A')
+    return sc.image()
+
 
 def education():
-    W, H = 1200, 900
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'sky')
-    hill(c, W, H, 600, [(300, 560), (800, 590)], 'lgreen')
-    rect(c, 0, 690, W, 210, 'mgreen')
-    # schoolhouse
-    x, y, w, h = 330, 380, 540, 330
-    rect(c, x, y, w, h, 'wall1')
-    roof(c, x, y, w, 40, 150)
-    rect(c, x - 40, y - 6, w + 80, 14, 'terra2')
-    for wx in (x + 50, x + 160, x + 330, x + 440):
-        window(c, wx, y + 70, 60, 100)
-    rrect(c, x + w / 2 - 50, y + 180, 100, 150, 8, 'terra2')
-    circle(c, x + w / 2, y - 70, 28, 'white')
-    c.set_source_rgba(*hexc(P['ink'], 0.6)); c.set_line_width(5)
-    c.move_to(x + w / 2, y - 70); c.line_to(x + w / 2, y - 88); c.move_to(x + w / 2, y - 70); c.line_to(x + w / 2 + 14, y - 64); c.stroke()
-    # path and steps
-    c.move_to(x + w / 2 - 60, y + h); c.line_to(x + w / 2 + 60, y + h); c.line_to(x + w / 2 + 160, H); c.line_to(x + w / 2 - 160, H); c.close_path(); fill(c, 'sand')
-    tree(c, 170, 720, 190)
-    tree(c, 1040, 740, 170, 'lgreen', 'mgreen')
-    # open book in the foreground
-    bx, by = 860, 800
-    c.move_to(bx, by); c.curve_to(bx + 60, by - 40, bx + 130, by - 30, bx + 170, by - 10); c.line_to(bx + 170, by + 50)
-    c.curve_to(bx + 130, by + 30, bx + 60, by + 20, bx, by + 60); c.close_path(); fill(c, 'paper')
-    c.move_to(bx, by); c.curve_to(bx - 60, by - 40, bx - 130, by - 30, bx - 170, by - 10); c.line_to(bx - 170, by + 50)
-    c.curve_to(bx - 130, by + 30, bx - 60, by + 20, bx, by + 60); c.close_path(); fill(c, 'wall2')
-    save(s, 'education.jpg', W, H)
+    """A lesson in the schoolyard."""
+    sc = Scene(earth([(-1, '#D9B586'), (0, '#E2C295'), (1, '#EBD0A8')], 51))
+    sc.roof(-60, -50, 1330, 215)
+    sc.roof(-70, 100, 270, 860, '#A94F35')
+    cx, cy = 690, 440
+    sc.person(cx, cy - 20, 0, 36, '#F6F1E4')
+    for r, n in ((130, 9), (200, 13), (270, 17)):
+        for i in range(n):
+            t = math.radians(12 + 156 * i / (n - 1))
+            sc.person(cx + math.cos(t) * r, cy + math.sin(t) * r, t + math.pi / 2, 27, RND.choice(['#F6F1E4', '#F6F1E4', '#2E4B7A', '#DCE6EE']), 1.3)
+    for i, (hx, hy) in enumerate([(0, 0), (0, 1), (-.5, 2), (.5, 2), (0, 3), (-.5, 4), (.5, 4)]):
+        sc.col('#FBF6EA', .85)
+        sc.c.set_line_width(4)
+        sc.c.rectangle(300 + hx * 46, 300 + hy * 46, 46, 46)
+        sc.c.stroke()
+    sc.person(300, 540, 0, 25)
+    sc.person(345, 575, .3, 25)
+    sc.tree(1110, 330, 120, '#3B7D4A', .55)
+    sc.tree(1130, 800, 92, '#2C6A45', .55)
+    sc.tree(330, 830, 84, '#4C8A4F', .55)
+    return sc.image()
+
 
 def community():
-    W, H = 1200, 900
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'skyWarm')
-    rect(c, 0, 0, W, 360, 'sky')
-    hill(c, W, H, 520, [(400, 470), (900, 500)], 'lgreen')
-    rect(c, 0, 720, W, 180, 'sand')
-    houses = [(40, 'wall3', 250, 300), (300, 'wall1', 270, 340), (580, 'wall4', 250, 300), (840, 'wall2', 280, 350)]
-    for hx, col, hw, hh in houses:
-        top = 720 - hh
-        rect(c, hx, top, hw, hh, col)
-        roof(c, hx, top, hw, 10, 95)
-        rect(c, hx - 10, top - 5, hw + 20, 12, 'terra2')
-        window(c, hx + 35, top + 60, 55, 90)
-        window(c, hx + hw - 90, top + 60, 55, 90)
-        rrect(c, hx + hw / 2 - 35, 720 - 130, 70, 130, 6, 'terra2')
-        rect(c, hx, 712, hw, 8, 'white', 0.8)
-    tree(c, 1120, 740, 210)
-    # small figures, simple and faceless
-    for px, col in [(250, 'green'), (290, 'terra'), (700, 'ink'), (735, 'mgreen')]:
-        circle(c, px, 735, 11, col, 0.85)
-        rrect(c, px - 12, 750, 24, 52, 10, col, 0.85)
-    save(s, 'community.jpg', W, H)
+    """One long table down a village lane."""
+    sc = Scene(earth([(-1, '#D8BE95'), (0, '#E3CCA6'), (1, '#ECDABA')], 61))
+    for x, y, w, h, c in [(-60, -70, 330, 250, '#B9583A'), (320, -90, 260, 270, '#A94F35'), (640, -60, 330, 230, '#C4673F'), (1020, -80, 280, 260, '#B0523A'),
+                          (-90, 610, 300, 330, '#C4673F'), (260, 640, 310, 320, '#B9583A'), (630, 600, 250, 350, '#A94F35'), (930, 640, 340, 300, '#BE5F3C')]:
+        sc.roof(x, y, w, h, c)
+    table = [(150, 368), (1050, 368), (1050, 432), (150, 432)]
+    sc.shadow_poly(table, 12)
+    sc.poly(table, '#F6F1E4')
+    sc.poly([(150, 392), (1050, 392), (1050, 408), (150, 408)], '#E9A93A', .9)
+    for i in range(22):
+        px = 176 + i * 40.5
+        sc.dot(px, 381, 8, '#4C8A4F')
+        sc.dot(px, 419, 8, '#C6492F' if i % 3 else '#4C8A4F')
+        sc.person(px, 346 + RND.uniform(-4, 3), 0, 29, long=1.2)
+        if i not in (13, 14):
+            sc.person(px, 456 + RND.uniform(-3, 4), 0, 29, long=1.2)
+    sc.person(716, 520, .3, 29)
+    sc.person(752, 548, .3, 24)
+    for x, y, r in [(292, 208, 50), (612, 214, 44), (996, 214, 54), (232, 588, 48), (596, 594, 40), (905, 590, 46)]:
+        sc.tree(x, y, r, RND.choice(['#2C6A45', '#3B7D4A']), .6)
+    return sc.image()
+
 
 def civic():
-    W, H = 1200, 900
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'sky')
-    circle(c, 1000, 180, 70, 'sun')
-    rect(c, 0, 700, W, 200, 'mgreen')
-    x, w = 280, 640
-    rect(c, x, 360, w, 340, 'white')
-    # pediment
-    c.move_to(x - 30, 360); c.line_to(x + w / 2, 230); c.line_to(x + w + 30, 360); c.close_path(); fill(c, 'wall1')
-    rect(c, x - 30, 350, w + 60, 22, 'line')
-    circle(c, x + w / 2, 305, 26, 'wall3')
-    # columns
-    for i in range(6):
-        cx = x + 40 + i * (w - 80) / 5
-        rect(c, cx - 16, 375, 32, 285, 'wall3')
-        rect(c, cx - 24, 372, 48, 12, 'line')
-        rect(c, cx - 24, 655, 48, 12, 'line')
-    rrect(c, x + w / 2 - 50, 520, 100, 140, 6, 'terra2')
-    # steps
-    for i in range(3):
-        rect(c, x - 30 - i * 25, 667 + i * 13, w + 60 + i * 50, 13, 'line' if i % 2 == 0 else 'wall1')
-    for tx, g, sz in [(150, 720, 170), (1060, 730, 180)]:
-        tree(c, tx, g, sz)
-    c.move_to(x + w / 2 - 70, 706); c.line_to(x + w / 2 + 70, 706); c.line_to(x + w / 2 + 170, H); c.line_to(x + w / 2 - 170, H); c.close_path(); fill(c, 'sand')
-    save(s, 'civic.jpg', W, H)
+    """People gathered in a circle in the town square."""
+    sc = Scene(earth([(-1, '#D9CFBD'), (0, '#E3DACA'), (1, '#EBE4D6')], 71))
+    cx, cy = 600, 450
+    for r in range(60, 900, 60):
+        sc.col('#B7A98F', .45)
+        sc.c.set_line_width(2.5)
+        sc.c.arc(cx, cy, r, 0, 2 * math.pi)
+        sc.c.stroke()
+        n = max(8, r // 10)
+        for i in range(n):
+            t = (i + (r // 60 % 2) / 2) / n * 2 * math.pi
+            sc.line([(cx + math.cos(t) * r, cy + math.sin(t) * r), (cx + math.cos(t) * (r + 60), cy + math.sin(t) * (r + 60))], 2, '#B7A98F', .35)
+    sc.dot(cx, cy, 58, '#C4673F', .9)
+    sc.dot(cx, cy, 46, '#E3C08C')
+    for r, n, skip in ((150, 20, ()), (212, 28, (4,)), (276, 36, (6, 7))):
+        for i in range(n):
+            if i in skip:
+                continue
+            t = i / n * 2 * math.pi + r
+            sc.person(cx + math.cos(t) * (r + RND.uniform(-6, 6)), cy + math.sin(t) * (r + RND.uniform(-6, 6)), t + math.pi / 2, 28, long=1.5)
+    sc.person(cx + 8, cy, .2, 32, '#F6F1E4', 1.5)
+    for p in [(955, 640), (992, 668), (210, 300), (180, 620)]:
+        sc.person(*p, .4, 28, long=1.5)
+    for x, y, r in [(60, 70, 110), (1130, 60, 120), (70, 850, 120), (1150, 850, 105)]:
+        sc.tree(x, y, r, RND.choice(['#2C6A45', '#3B7D4A']), .5)
+    return sc.image()
+
 
 def public_policy():
-    W, H = 1200, 900
-    s, c = canvas(W, H)
-    rect(c, 0, 0, W, H, 'wall2')
-    circle(c, 230, 220, 180, 'lgreen', 0.35)
-    circle(c, 1010, 720, 220, 'sand', 0.6)
-    # table
-    rrect(c, 150, 640, 900, 40, 12, 'trunk', 0.9)
-    # three papers, slightly rotated
-    for ang, ox, oy, a in [(-0.10, 380, 250, 1), (0.06, 560, 230, 1), (-0.02, 470, 210, 1)]:
-        c.save(); c.translate(ox + 150, oy + 200); c.rotate(ang); c.translate(-150, -200)
-        rrect(c, 8, 12, 300, 400, 10, 'shadow', 0.06)
-        rrect(c, 0, 0, 300, 400, 10, 'paper', a)
-        rect(c, 36, 48, 150, 16, 'ink', 0.7)
-        for i in range(7):
-            rect(c, 36, 100 + i * 34, 228 - (i % 3) * 40, 10, 'line')
-        c.restore()
-    # tick in a green circle: "a decision people can stand with"
-    circle(c, 790, 520, 62, 'green')
-    c.set_source_rgba(*hexc(P['white'])); c.set_line_width(14)
-    c.move_to(762, 522); c.line_to(782, 544); c.line_to(822, 498); c.stroke()
-    # pen
-    c.save(); c.translate(330, 600); c.rotate(-0.5)
-    rrect(c, 0, 0, 230, 22, 10, 'ink'); rect(c, 230, 3, 26, 16, 'terra'); c.restore()
-    save(s, 'public-policy.jpg', W, H)
+    """A safe crossing: people first, traffic waiting."""
+    sc = Scene(earth([(-1, '#D3C7B0'), (0, '#DED3BE'), (1, '#E6DDCB')], 81))
+    sc.poly([(0, 235), (W, 235), (W, 665), (0, 665)], '#F2ECDF')
+    sc.poly([(0, 250), (W, 250), (W, 650), (0, 650)], '#4E5A63')
+    for x in range(-20, W, 110):
+        if not 380 < x < 790:
+            sc.poly([(x, 446), (x + 60, 446), (x + 60, 454), (x, 454)], '#E9A93A')
+    for i in range(8):
+        yy = 262 + i * 48.5
+        sc.poly([(470, yy), (730, yy), (730, yy + 28), (470, yy + 28)], '#F6F1E4')
+    for x in (430, 762):
+        sc.poly([(x, 262 if x > 600 else 458), (x + 9, 262 if x > 600 else 458), (x + 9, 442 if x > 600 else 640), (x, 442 if x > 600 else 640)], '#F6F1E4')
+
+    def car(x, y, L, w, col, bus=False):
+        pts = [(x, y), (x + L, y), (x + L, y + w), (x, y + w)]
+        sc.shadow_poly(pts, 16)
+        c = sc.c
+        for inset, tone in ((0, col), (0.16, '#24323B'), (0.24, col)) if not bus else ((0, col), (.09, '#F6F1E4')):
+            r = w * .24
+            x0, y0, x1, y1 = x + L * inset, y + w * (inset * .55), x + L * (1 - inset), y + w * (1 - inset * .55)
+            sc.col(tone)
+            c.new_sub_path()
+            for ax, ay, s in ((x1 - r, y0 + r, -.5), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, .5), (x0 + r, y0 + r, 1)):
+                c.arc(ax, ay, r, s * math.pi, (s + .5) * math.pi)
+            c.close_path()
+            c.fill()
+    car(120, 500, 270, 100, '#1E6E73', True)
+    car(-110, 505, 180, 86, '#E9A93A')
+    car(815, 306, 178, 88, '#C6492F')
+    car(1045, 310, 180, 86, '#F6F1E4')
+    for px, py in [(510, 300), (545, 345), (640, 322), (690, 372), (585, 410), (530, 455), (655, 460), (612, 505), (700, 540), (555, 560), (640, 600), (500, 620)]:
+        sc.person(px, py, RND.uniform(-.2, .2), 32, long=1.7)
+    for px, py in [(560, 205), (610, 190), (655, 212), (580, 712), (630, 700), (300, 200), (930, 720)]:
+        sc.person(px, py, RND.uniform(-.3, .3), 32, long=1.7)
+    for i in range(7):
+        for y, r in ((90, 62), (822, 66)):
+            if abs(i * 190 + 30 - 600) > 120:
+                sc.tree(i * 190 + 30, y, r + RND.uniform(-6, 8), RND.choice(['#2C6A45', '#3B7D4A', '#4C8A4F']), .5)
+    return sc.image()
+
+
+def mark(path, width, colour):
+    """The wave mark (assets/brand/wave-mark.svg) on a clear background."""
+    k = width / 380
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, int(230 * k))
+    c = cairo.Context(s)
+    c.scale(k, k)
+    c.translate(-66, -161)
+    c.set_source_rgb(*(q / 255 for q in rgb(colour)))
+    c.set_line_width(34)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    for y in (236, 316):
+        pts = [(96, y)]
+        c.move_to(96, y)
+        for ctrl, end in (((149, y - 50), 203), ((257, y + 50), 309), ((361, y - 50), 416)):
+            p = pts[-1]
+            c.curve_to(p[0] + 2 / 3 * (ctrl[0] - p[0]), p[1] + 2 / 3 * (ctrl[1] - p[1]),
+                       end + 2 / 3 * (ctrl[0] - end), y + 2 / 3 * (ctrl[1] - y), end, y)
+            pts.append((end, y))
+    c.stroke()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    s.write_to_png(path)
+
 
 if __name__ == '__main__':
-    random.seed(7)
-    welcome(); environment(); education(); community(); civic(); public_policy()
+    def fresh(seed):
+        global RND
+        RND = random.Random(seed)
+
+    fresh(2)
+    save(shoreline(1300, 1500, 'top', .53, 1.28, .60, [(.24, -430, -.28, 175), (.79, -335, .2, 130)], (.80, .985)), f'{ART}/welcome.jpg')
+    fresh(4)
+    save(shoreline(1700, 1700, 'left', .56, 1.25, .56, [(.24, -560, 1.2, 180), (.74, -400, 1.75, 140)], (.76, .99)), f'{ART}/welcome-wide.jpg', 82)
+    fresh(6)
+    save(shoreline(1200, 600, 'top', .47, 1.0, .62, [(.17, -170, -.2, 130)], (.80, .99)), f'{EMAIL}/shore.jpg', 80)
+    for i, (name, draw) in enumerate([('environment', environment), ('education', education), ('community', community), ('civic', civic), ('public-policy', public_policy)]):
+        fresh(20 + i)
+        save(draw(), f'{ART}/{name}.jpg', 80)
+    mark(f'{EMAIL}/mark.png', 132, '#111111')
+    mark(f'{ART}/mark-white.png', 192, '#FFFFFF')
