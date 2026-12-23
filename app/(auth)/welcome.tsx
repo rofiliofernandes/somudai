@@ -18,7 +18,8 @@ import { Button, Text } from '../../src/components';
 import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
 import { inboxFor, isValidEmail, sendLinkErrorMessage, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
-import { LOGO_WHITE, WELCOME_ART, WELCOME_ART_WIDE } from '../../src/config/art';
+import { pickWelcomeScene } from '../../src/lib/welcomeScene';
+import { LOGO_WHITE, WELCOME_SCENES } from '../../src/config/art';
 import {
   colors,
   fontFamily,
@@ -38,15 +39,19 @@ const CLEAR = `${colors.bg}00`;
 type Mode = 'start' | 'sent';
 
 /**
- * Sign in, set on a beach: people hand in hand along the water, and the sand
- * fades into the page the form sits on. Phones: sea above, form below.
- * Wide screens: sea on the left, form on the right.
+ * Sign in, set in a scene of Goa from above: people doing something together,
+ * with the ground fading into the page the form sits on. Phones: scene above,
+ * form below. Wide screens: scene on the left, form on the right.
  */
 export default function Welcome() {
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { returnTo, scene: sceneName } = useLocalSearchParams<{ returnTo?: string; scene?: string }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= layout.wideFrom;
+
+  // One scene per visit. /welcome?scene=river shows a particular one.
+  const [picked] = useState(() => pickWelcomeScene(WELCOME_SCENES.length));
+  const scene = WELCOME_SCENES.find((s) => s.name === sceneName) ?? WELCOME_SCENES[picked] ?? WELCOME_SCENES[0];
 
   const [mode, setMode] = useState<Mode>('start');
   // With Google on, email is the second choice and opens on request.
@@ -228,7 +233,7 @@ export default function Welcome() {
     return (
       <View style={[styles.root, styles.row]}>
         <View style={styles.artWide}>
-          <Image source={WELCOME_ART_WIDE} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right" accessible={false} />
+          <Image source={scene.wide} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right" accessible={false} />
           <LinearGradient colors={[CLEAR, colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeRight} />
           {wordmark}
         </View>
@@ -246,7 +251,7 @@ export default function Welcome() {
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
         <View style={{ height: artHeight }}>
-          <Image source={WELCOME_ART} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '70%', left: '50%' }} accessible={false} />
+          <Image source={scene.tall} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '70%', left: '50%' }} accessible={false} />
           <LinearGradient colors={[CLEAR, colors.bg]} style={styles.fadeDown} />
           {wordmark}
         </View>
