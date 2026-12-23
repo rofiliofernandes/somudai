@@ -76,6 +76,8 @@ function Gate() {
 
 function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(appFonts);
+  // Welcome lays itself out across the whole window; everything else is a column.
+  const fullWidth = useSegments()[0] === '(auth)';
   // Web: wait for Inter (a moment) so text doesn't jump; if it fails, use the fallback font.
   if (!fontsLoaded && !fontError) return null;
 
@@ -86,7 +88,7 @@ function RootLayout() {
           <StatusBar style="dark" />
           <Gate />
           <View style={styles.page}>
-            <View style={styles.column}>
+            <View style={fullWidth ? styles.full : styles.column}>
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade' }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="(auth)" />
@@ -104,6 +106,7 @@ function RootLayout() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
+  full: { flex: 1 },
   // On the web the app is a centred column (UI guide: max width 640) so it
   // never stretches across a desktop screen. Phones are unaffected.
   column:
