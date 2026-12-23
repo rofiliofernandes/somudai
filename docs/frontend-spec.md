@@ -122,7 +122,8 @@ One domain ties it all together: the website, shared post links that open the ap
 ### The website
 
 - Set `web.output: "single"` in the app config, then `npx expo export --platform web` creates a `dist/` folder.
-- Connect the GitHub repo to Cloudflare Pages: build command `npx expo export --platform web`, output folder `dist`. Every merge to main redeploys the site.
+- Connect the GitHub repo to Cloudflare Pages: build command `npm run build:web`, output folder `dist`. Every merge to main redeploys the site.
+- `build:web` runs the export, then `scripts/fix-web-assets.mjs`, which moves fonts and images from `dist/assets/node_modules/` to `dist/assets/vendor/`. Cloudflare Pages skips folders named `node_modules`, so without this step the live site loses its fonts and icons.
 - Add a `public/_redirects` file with `/* /index.html 200` so links like `/post/<id>` open the app's post page.
 - Static pages on the same site: `/privacy`, `/terms` and `/contact` (the grievance email). Play Console needs the privacy link.
 

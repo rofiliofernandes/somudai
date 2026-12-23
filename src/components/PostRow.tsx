@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, radius, size, space } from '../theme/tokens';
 import { countLabel } from '../lib/tapWording';
+import { matterArt } from '../config/art';
 import type { FeedPost } from '../types/db';
 import { PostImage } from './PostImage';
 import { TapButton } from './TapButton';
@@ -21,7 +22,7 @@ export function PostRow({ post, onOpen }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${post.title}. Open post.`}
       >
-        <PostImage path={post.image_path} size={size.thumb} rounded={radius.photo} />
+        <PostImage path={post.image_path} fallback={matterArt(post.matter_name)} size={size.thumb} rounded={radius.photo} />
         <View style={styles.text}>
           <Text variant="headline" numberOfLines={2}>
             {post.title}

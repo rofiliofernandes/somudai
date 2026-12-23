@@ -89,6 +89,7 @@ export const motion = {
 export const fontFamily = {
   // System font on iOS (SF) and Android (Roboto); Inter on web, loaded in
   // app/_layout.tsx. Each weight is its own family name on the web.
-  webRegular: 'Inter_400Regular',
-  webSemiBold: 'Inter_600SemiBold',
+  // If Inter can't load, fall back to the system sans-serif, never a serif.
+  webRegular: 'Inter_400Regular, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  webSemiBold: 'Inter_600SemiBold, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 } as const;

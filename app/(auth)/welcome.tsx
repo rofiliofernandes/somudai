@@ -7,11 +7,11 @@ import { Button, PostImage, Text } from '../../src/components';
 import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
 import { isValidEmail, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
+import { WELCOME_ART } from '../../src/config/art';
 import { colors, radius, screenPadding, size, space, touch, type as typeTokens } from '../../src/theme/tokens';
 
-// The coastal photo lives in the post-images bucket so no photo is bundled
-// in the app. Upload it to post-images/welcome/coast.jpg (about 1600 px wide).
-const WELCOME_PHOTO = 'welcome/coast.jpg';
+// The Welcome picture is bundled (assets/art/welcome.jpg). To use a real
+// photo later, replace that file with a square photo about 1200 px wide.
 const RESEND_AFTER_SECONDS = 30;
 
 type Mode = 'choose' | 'email' | 'sent';
@@ -70,7 +70,7 @@ export default function Welcome() {
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
           <View style={styles.photoWrap}>
-            <PostImage path={WELCOME_PHOTO} style={StyleSheet.absoluteFill} />
+            <PostImage path={null} fallback={WELCOME_ART} style={StyleSheet.absoluteFill} />
             {/* The photo fades softly into the page (UI guide: Welcome). */}
             <LinearGradient
               colors={[`${colors.bg}00`, colors.bg]}

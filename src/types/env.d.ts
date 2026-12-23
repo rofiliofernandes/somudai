@@ -14,3 +14,9 @@ declare namespace NodeJS {
     EXPO_PUBLIC_APP_ENV?: "development" | "preview" | "production";
   }
 }
+
+// Bundled images (Metro turns an import into an asset id).
+declare module '*.jpg' {
+  const asset: number;
+  export default asset;
+}
