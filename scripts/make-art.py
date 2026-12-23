@@ -305,6 +305,308 @@ def shoreline(w, h, side, shore_at, unit, gap_at, boats, fade, seed=11, palms=()
     return mix(out, PAGE, smooth(fade[0], fade[1], far))
 
 
+# ---------------------------------------------------------------- more Welcome scenes
+
+class Place:
+    """A Welcome scene laid out once and drawn twice: page at the bottom
+    ('top': phones) or on the right ('left': wide screens).
+
+    Positions are (s, d): s runs along the page edge from the middle, d runs
+    towards the page, with 0 at the heart of the picture. The far corner
+    (lowest s and d) sits behind the white logo, so it is kept dark.
+    """
+
+    def __init__(self, side, seed):
+        self.side, self.seed = side, seed
+        self.w, self.h, self.k, self.focus, self.fade = \
+            (1300, 1500, 1.28, .53, (.78, .985)) if side == 'top' else (1700, 1700, 1.25, .56, (.76, .99))
+        along, self.across = (self.w, self.h) if side == 'top' else (self.h, self.w)
+        self.mid, self.zero = along / 2, self.focus * self.across
+        y, x = np.mgrid[0:self.h, 0:self.w].astype(np.float32)
+        a, b = (x, y) if side == 'top' else (y, x)
+        self.S, self.D, self.far = (a - self.mid) / self.k, (b - self.zero) / self.k, b / self.across
+        self.smax, self.dmin = self.mid / self.k, -self.zero / self.k
+
+    def at(self, s, d):
+        a, b = self.mid + s * self.k, self.zero + d * self.k
+        return (a, b) if self.side == 'top' else (b, a)
+
+    def turn(self, angle):
+        """An angle measured from the s axis, in picture terms."""
+        return angle if self.side == 'top' else math.pi / 2 - angle
+
+    def noise(self, along, across, seed, octaves=3):
+        a, b = max(3, along * self.k), max(3, across * self.k)
+        return noise(self.w, self.h, *((a, b) if self.side == 'top' else (b, a)), self.seed * 100 + seed, octaves)
+
+    def box(self, s, d, ls, ld):
+        x, y = self.at(s, d)
+        return (x, y, ls * self.k, ld * self.k) if self.side == 'top' else (x, y, ld * self.k, ls * self.k)
+
+    def start(self, img):
+        self.sc = Scene(img)
+        return self.sc
+
+    def person(self, s, d, face=0.0, z=27, **kw):
+        self.sc.person(*self.at(s, d), self.turn(face), z * self.k, **kw)
+
+    def tree(self, s, d, r, col=None, lift=.5):
+        self.sc.tree(*self.at(s, d), r * self.k, col or RND.choice(['#2C6A45', '#37784A', '#1F5A40', '#3B7D4A']), lift)
+
+    def grove(self, inside, n, r=(26, 50), cols=('#2C6A45', '#37784A', '#1F5A40', '#24603F')):
+        pts = [(RND.uniform(-self.smax - 20, self.smax + 20), RND.uniform(self.dmin - 20, 420)) for _ in range(n)]
+        for s, d in sorted(pts, key=lambda q: q[1]):
+            if inside(s, d):
+                self.tree(s, d, RND.uniform(*r), RND.choice(cols))
+
+    def shade_logo(self):
+        """Dark trees behind the logo, following its shape on each layout."""
+        ls, ld = (400, 120) if self.side == 'top' else (128, 330)
+        pts = [(s, d) for s in np.arange(0, ls + 1, 34) for d in np.arange(0, ld + 1, 34)]
+        for s, d in sorted(pts, key=lambda q: q[1]):
+            over = max(0, s / ls - .75, d / ld - .75)
+            self.tree(-self.smax + s + RND.uniform(-9, 9), self.dmin + d + RND.uniform(-9, 9),
+                      RND.uniform(38, 50) * (1 - over * .7), RND.choice(['#1F5A40', '#1B4F39', '#24603F']))
+
+    def finish(self):
+        img = self.sc.image()
+        corner = np.hypot((self.S + self.smax) / 420, (self.D - self.dmin) / 230)
+        img *= (1 - .42 * smooth(1.0, .15, corner))[..., None]
+        return mix(img, PAGE, smooth(*self.fade, self.far))
+
+
+SAND = [(-1.2, '#D9C29A'), (0, '#E6D5B5'), (1.2, '#F0E5CF')]
+
+
+def rampon(side):
+    """The village hauling in a rampon, Goa's great shore net."""
+    p = Place(side, 31)
+    d = p.D - 26 * np.sin(p.S / 210 + 1.2) - 10 * np.sin(p.S / 83) + 9 * p.noise(90, 60, 1)
+    img = ramp(d, [(-800, '#0D4A5C'), (-480, '#14657A'), (-280, '#238790'), (-130, '#48A9A6'), (-50, '#8FD0C2'), (-12, '#C6E7D8'),
+                   (0, '#C9AE84'), (34, '#D5BC93'), (100, '#E7D5B4'), (330, '#F0E6D2')])
+    sea = smooth(6, -14, d)
+    img *= 1 + ((.05 * p.noise(130, 16, 2) + .035 * p.noise(40, 7, 3)) * sea + .022 * p.noise(60, 60, 4) * (1 - sea))[..., None]
+    lace = np.abs(p.noise(26, 18, 6))
+    for at, thick, s, strength in ((-520, 10, 20, .6), (-96, 15, 22, .85)):
+        e = d - at + 28 * p.noise(260, 200, s, 2)
+        there = smooth(-.3, .3, p.noise(300, 400, s + 5, 2))
+        crest = np.exp(-np.abs(e) / thick) * (e < 0) + smooth(7, 0, e) * (e >= 0)
+        img = mix(img, '#F5FAF5', np.maximum(crest, smooth(-90, -8, e) * (e < 0) * smooth(.17, .02, lace) * .6) * there * strength)
+    img = mix(img, '#FBFDF9', smooth(-46, -10, d) * (d < 3) * np.maximum(smooth(.20, .03, lace), smooth(-13, -3, d)) * .95)
+    # inside the net the water is lighter and full of fish
+    R, depth = 330, 430
+    inside = np.sqrt((p.S / R) ** 2 + (np.minimum(p.D - 20, 0) / depth) ** 2)
+    img = mix(img, '#A6DACB', smooth(1.0, .55, inside) * sea * .30)
+    sc = p.start(img)
+    arc = [(R * math.cos(t), 20 - depth * math.sin(t)) for t in np.linspace(math.pi, 0, 90)]
+    for q in (.965, .93, .895):
+        sc.line([p.at(s * q, 20 + (v - 20) * q) for s, v in arc], 1.6 * p.k, '#F6F1E4', .45)
+    for i in range(0, 89, 2):
+        (s, v) = arc[i]
+        sc.line([p.at(s, v), p.at(s * .895, 20 + (v - 20) * .895)], 1.2 * p.k, '#F6F1E4', .4)
+    sc.line([p.at(*q) for q in arc], 3.4 * p.k, '#F6F1E4', .95)
+    for i, q in enumerate(arc):
+        if i % 3 == 0:
+            sc.dot(*p.at(*q), 6.2 * p.k, '#E9762E' if i % 6 else '#F6F1E4')
+    for _ in range(150):
+        t, q = RND.uniform(.15, math.pi - .15), math.sqrt(RND.random()) * .78
+        s, v = R * q * math.cos(t), -20 - depth * q * math.sin(t)
+        a = p.turn(RND.uniform(-.5, .5) + (.4 if s < 0 else -.4))
+        x, y = p.at(s, v)
+        sc.line([(x, y), (x + math.cos(a) * 9 * p.k, y + math.sin(a) * 9 * p.k)], 3.2 * p.k, RND.choice(['#EAF6F2', '#CFE9E4', '#5FA9A8']), .85)
+    # two teams on the ropes
+    for sign in (-1, 1):
+        a, b = (sign * R, 18), (sign * (R - 95), 262)
+        sc.line([p.at(*a), p.at(*b)], 4.5 * p.k, '#8A6A47')
+        for i in range(12):
+            t = .10 + i * .076
+            side_step = 9 if i % 2 else -9
+            p.person(a[0] + (b[0] - a[0]) * t + side_step, a[1] + (b[1] - a[1]) * t, sign * -.35, 29)
+    for s, v, f in [(-30, 118, 0), (4, 124, .1), (60, 176, .4), (-92, 190, -.3), (-70, 206, -.3)]:
+        p.person(s, v, f, 27 if v != 206 else 21)
+    sc.boat(*p.at(40, -520), p.turn(.12), 170 * p.k, '#2F7D4F', 2)
+    sc.boat(*p.at(-425, -190), p.turn(1.1), 130 * p.k, '#E9A93A', 2)
+    return p.finish()
+
+
+def paddies(side):
+    """Planting rice, row by row."""
+    p = Place(side, 32)
+    q = p.D + 44 * np.sin(p.S / 205 + .4) + 17 * np.sin(p.S / 78 + 1)
+    band, edge = 104, 46
+    row = np.floor((q - edge) / band)
+    r = np.random.default_rng(12)
+    shift = r.uniform(0, 260, 40)[(row + 30).astype(int).clip(0, 39)]
+    wide = r.uniform(210, 330, 40)[(row + 30).astype(int).clip(0, 39)]
+    cell = np.floor((p.S + 900 + shift + .25 * q) / wide)
+    palette = np.array([rgb(c) for c in ['#7FAE45', '#5B9440', '#3F7E3C', '#94BC55', '#6BA144', '#2F6E3A', '#86A9A0', '#4E8B3F']], np.float32)
+    pick = r.integers(0, 8, (40, 24))[(row + 30).astype(int).clip(0, 39), cell.astype(int).clip(0, 23)]
+    pick = np.where(row == -1, 6, pick)  # the nearest fields are flooded for planting
+    img = palette[pick]
+    water = pick == 6
+    img *= np.where(water, 1 + .07 * p.noise(120, 20, 1), 1 + .05 * np.sin(q / 2.6) + .06 * p.noise(50, 50, 2))[..., None]
+    img = mix(img, '#DDEBE4', smooth(.35, .9, p.noise(160, 26, 5)) * water * .5)
+    fq, fs = (q - edge) % band, (p.S + 900 + shift + .25 * q) % wide
+    bund = np.minimum(np.minimum(fq, band - fq), np.minimum(fs, wide - fs))
+    img = mix(img, '#2E4A2A', smooth(10, 3, bund) * .35)
+    img = mix(img, '#B9A66B', smooth(5.5, 3.5, bund))
+    near = q - edge
+    path = ramp(near, [(0, '#B98A5E'), (70, '#CFA67A'), (150, '#E2C9A3'), (330, '#F0E6D2')]) * (1 + .03 * p.noise(50, 50, 7))[..., None]
+    a = smooth(-3, 5, near)[..., None]
+    img = img * (1 - a) + path * a
+    sc = p.start(img)
+    line = lambda s, off: off + edge - 44 * math.sin(s / 205 + .4) - 17 * math.sin(s / 78 + 1)
+    for off in (-76, -46):
+        for i in range(-14, 15):
+            s = i * 50 + (25 if off == -46 else 0) + RND.uniform(-5, 5)
+            if abs(s) < p.smax + 30 and not (off == -46 and 60 < s < 130):
+                p.person(s, line(s, off), .05, 26, long=1.5)
+        for s in np.arange(-p.smax, p.smax, 9):
+            for extra in (-13, -20):
+                sc.dot(*p.at(s, line(s, off + extra) + RND.uniform(-1.5, 1.5)), 2.1 * p.k, '#4E9A3E')
+    for i, s in enumerate((-330, -296, -150, -118, 40, 92, 250, 284, 318)):
+        p.person(s, line(s, 74 + 12 * (i % 3)), .15, 29)
+        if i % 2 == 0:  # carrying bundles of seedlings
+            sc.dot(*p.at(s + 11, line(s, 74 + 12 * (i % 3)) - 8), 9 * p.k, '#6FB24A')
+    for _ in range(26):  # egrets
+        s, d = RND.uniform(-p.smax, p.smax), RND.uniform(-480, -90)
+        x, y = p.at(s, d)
+        sc.line([(x, y), (x + 8 * p.k, y + 3 * p.k)], 4.4 * p.k, '#FFFFFF')
+        sc.shadow_line((x + 5, y + 5), (x + 13 * p.k, y + 9 * p.k), 3 * p.k)
+    p.grove(lambda s, d: d < p.dmin + 105 + 45 * math.sin(s / 90) or (s < -p.smax + 190 and d < p.dmin + 190), 420)
+    for s, d, rad in [(-430, 40, 62), (440, -10, 66), (505, 62, 54), (-505, -70, 58), (300, -330, 56), (-250, -300, 52), (600, -250, 60), (-610, 60, 60)]:
+        sc.palm(*p.at(s, d), rad * p.k)
+    p.shade_logo()
+    return p.finish()
+
+
+def river(side):
+    """A footbridge over a mangrove river, busy with people crossing."""
+    p = Place(side, 33)
+    bend = lambda s: -265 + 58 * np.sin(s / 190 + .8) + 20 * np.sin(s / 80)
+    half = lambda s: 142 + 18 * np.sin(s / 130 + 2)
+    d = np.abs(p.D - bend(p.S)) - half(p.S) + 9 * p.noise(70, 70, 1)
+    water = ramp(d, [(-150, '#125B69'), (-80, '#21797F'), (-24, '#5FB0A6'), (0, '#9CCDBB')])
+    water *= 1 + (.06 * p.noise(120, 13, 2) + .03 * p.noise(36, 7, 3))[..., None]
+    land = ramp(p.D - bend(p.S) - half(p.S), [(-400, '#3F7448'), (-1, '#3F7448'), (0, '#A98C60'), (34, '#C4A77A'), (110, '#E0CBA5'), (330, '#F0E6D2')])
+    land *= 1 + (.03 * p.noise(55, 55, 4))[..., None]
+    a = smooth(-2, 5, d)[..., None]
+    img = mix(water * (1 - a) + land * a, '#F2F8F4', np.exp(-np.abs(d + 4) / 3.5) * .55)
+    sc = p.start(img)
+    p.grove(lambda s, v: v < bend(s) - half(s) - 26, 640)
+    b0 = 46
+    top, foot = bend(b0) - half(b0) - 70, bend(b0) + half(b0) + 52
+    deck = [p.at(b0 - 25, top), p.at(b0 + 25, top), p.at(b0 + 25, foot), p.at(b0 - 25, foot)]
+    sc.shadow_poly(deck, 34)
+    sc.poly(deck, '#B98B59')
+    for v in np.arange(top, foot, 11):
+        sc.line([p.at(b0 - 25, v), p.at(b0 + 25, v)], 1.7 * p.k, '#7A5532', .55)
+    for e in (-25, 25):
+        sc.line([p.at(b0 + e, top), p.at(b0 + e, foot)], 5 * p.k, '#F6F1E4')
+        for v in np.arange(top, foot, 44):
+            sc.dot(*p.at(b0 + e, v), 5 * p.k, '#8A5F38')
+    for i, v in enumerate(np.arange(top + 34, foot + 6, 31)):
+        p.person(b0 - 11 + 22 * (i % 2), v, 0, 27, long=1.1)
+    # meeting on the near bank
+    base = bend(b0) + half(b0)
+    for i in range(34):
+        t, rr = RND.uniform(-.1, math.pi + .1), 92 + 34 * (i % 3)
+        p.person(b0 + math.cos(t) * rr * 1.5, base + 72 + abs(math.sin(t)) * rr * .8, t, 27)
+    for s in range(-600, 680, 42):
+        off = base * 0 + bend(s) + half(s) + 58
+        if abs(s - b0) > 215 and RND.random() < .55:
+            p.person(s, off + RND.uniform(-8, 22), .2, 27)
+    for s, L, hull, turn in [(-250, 170, '#C6492F', .12), (300, 150, '#E9A93A', -.25), (-560, 140, '#2F7D4F', .3), (560, 150, '#2E4B7A', -.1)]:
+        sc.boat(*p.at(s, bend(s) + 20), p.turn(turn), L * p.k, hull)
+    for s, v, rad in [(-400, 34, 60), (-470, 92, 48), (415, 0, 64), (640, 40, 58), (-640, 20, 58)]:
+        sc.palm(*p.at(s, v), rad * p.k)
+    return p.finish()
+
+
+def lane(side):
+    """One long table outside the village houses."""
+    p = Place(side, 34)
+    sc = p.start(ramp(p.noise(230, 230, 1) + .3 * p.noise(28, 28, 2) + smooth(0, 300, p.D) * .8, SAND))
+    tiles = ['#B9583A', '#A94F35', '#C4673F', '#B0523A', '#BE5F3C']
+    d = -100.0
+    n = 0
+    while d > p.dmin - 260:
+        deep = (190, 215, 200)[n % 3]
+        s = -p.smax - 60 - 90 * (n % 2)
+        while s < p.smax + 40:
+            ls = RND.uniform(170, 270)
+            sc.roof(*p.box(s, d - deep + RND.uniform(0, 26), ls, deep - 26), RND.choice(tiles))
+            s += ls + (34 if RND.random() < .7 else 74)
+        d -= deep + 46
+        n += 1
+    for _ in range(46):
+        row = RND.choice([0, 1, 2, 3])
+        p.tree(RND.uniform(-p.smax, p.smax), -92 - row * 248 + RND.uniform(-10, 14), RND.uniform(22, 38))
+    L = p.smax - 60
+    corners = [p.at(-L, 58), p.at(L, 58), p.at(L, 112), p.at(-L, 112)]
+    sc.shadow_poly(corners, 14)
+    sc.poly(corners, '#FBF7EC')
+    sc.poly([p.at(-L, 79), p.at(L, 79), p.at(L, 91), p.at(-L, 91)], '#E9A93A', .92)
+    count = int(2 * L / 34)
+    for i in range(count):
+        s = -L + 17 + i * 34
+        for v, c in ((68, '#4C8A4F'), (102, '#C6492F' if i % 3 else '#4C8A4F')):
+            sc.dot(*p.at(s, v), 7.5 * p.k, c)
+            sc.dot(*p.at(s, v), 3.6 * p.k, '#F6E9C8')
+        p.person(s, 40 + RND.uniform(-3, 3), 0, 27, long=1.3)
+        if i not in (count // 2 + 2, count // 2 + 3):
+            p.person(s, 131 + RND.uniform(-3, 3), 0, 27, long=1.3)
+    gap = -L + 17 + (count // 2 + 2.5) * 34
+    for s, v, z in [(gap - 6, 180, 28), (gap + 24, 194, 21), (-260, 196, 27), (-228, 202, 27), (330, 188, 27), (-90, -28, 27), (-58, -22, 27), (210, -34, 27)]:
+        p.person(s, v, .3, z)
+    p.shade_logo()
+    return p.finish()
+
+
+def square(side):
+    """A town meeting in rings around a speaker."""
+    p = Place(side, 35)
+    c0 = -105
+    img = ramp(p.noise(260, 260, 1) + .3 * p.noise(30, 30, 2) + smooth(0, 330, p.D) * .8, [(-1.2, '#CDBB9C'), (0, '#DCCFB6'), (1.2, '#EFE6D5')])
+    rad = np.hypot(p.S, p.D - c0)
+    ring = np.floor(rad / 58)
+    ang = np.arctan2(p.D - c0, p.S)
+    count = np.maximum(8, ring * 8)
+    tile = (np.floor((ang / (2 * math.pi) + .5) * count + (ring % 2) / 2) + ring) % 2
+    img *= (1 - .045 * tile)[..., None]
+    joint = np.minimum(rad % 58, 58 - rad % 58)
+    img = mix(img, '#A8977A', smooth(2.4, .8, joint) * .45)
+    img = mix(img, '#C4673F', smooth(3, 0, np.abs(rad - 378) - 9) * .55)
+    sc = p.start(img)
+    x, y = p.at(0, c0)
+    sc.s.arc(x + 12, y + 9, 60 * p.k, 0, 2 * math.pi)
+    sc.s.fill()
+    for r0, col in ((60, '#B9583A'), (50, '#E3C08C'), (47, '#EBCD9E')):
+        sc.dot(x, y, r0 * p.k, col)
+    p.person(4, c0, 0, 32, shirt='#F6F1E4', long=1.4)
+    for r0, n, skip in ((124, 21, ()), (172, 29, (3,)), (220, 37, (8, 9)), (268, 45, (12,)), (316, 53, (15, 16, 17))):
+        for i in range(n):
+            if i in skip:
+                continue
+            t = i / n * 2 * math.pi + r0
+            rr = r0 + RND.uniform(-6, 6)
+            sx, sy = p.at(math.cos(t) * rr, c0 + math.sin(t) * rr)
+            sc.person(sx, sy, math.atan2(sy - y, sx - x) + math.pi / 2, 27 * p.k, long=1.5)
+    for s, v in [(-420, 190), (-392, 206), (410, 120), (190, 268), (216, 280), (-140, 262), (440, 214), (-560, 60), (590, 20)]:
+        p.person(s, v, .3, 27)
+    for s in range(-760, 800, 118):
+        if s < -p.smax + 330 or abs(s) > 60:
+            p.tree(s + RND.uniform(-12, 12), p.dmin + 62 + RND.uniform(-14, 14), RND.uniform(66, 84), '#24603F' if s < -300 else None)
+    for s in range(-700, 760, 128):
+        p.tree(s, p.dmin - 12, 76, '#1F5A40')
+    for sign in (-1, 1):
+        for v, r0 in ((-330, 62), (-200, 56), (-70, 60)):
+            p.tree(sign * (p.smax - 34), v, r0)
+    p.tree(-p.smax + 60, p.dmin + 130, 74, '#1F5A40')
+    p.shade_logo()
+    return p.finish()
+
+
 # ---------------------------------------------------------------- matters (1200 x 900)
 
 W, H = 1200, 900
@@ -491,6 +793,10 @@ if __name__ == '__main__':
     save(shoreline(1300, 1500, 'top', .53, 1.28, .60, [(.24, -430, -.28, 175), (.79, -335, .2, 130)], (.80, .985)), f'{ART}/welcome.jpg')
     fresh(4)
     save(shoreline(1700, 1700, 'left', .56, 1.25, .56, [(.24, -560, 1.2, 180), (.74, -400, 1.75, 140)], (.76, .99)), f'{ART}/welcome-wide.jpg', 82)
+    for i, (name, draw) in enumerate([('rampon', rampon), ('paddies', paddies), ('river', river), ('lane', lane), ('square', square)]):
+        for side, suffix in (('top', ''), ('left', '-wide')):
+            fresh(40 + i)
+            save(draw(side), f'{ART}/welcome-{name}{suffix}.jpg', 80)
     fresh(6)
     save(shoreline(1200, 600, 'top', .47, 1.0, .62, [(.17, -170, -.2, 130)], (.80, .99)), f'{EMAIL}/shore.jpg', 80)
     for i, (name, draw) in enumerate([('environment', environment), ('education', education), ('community', community), ('civic', civic), ('public-policy', public_policy)]):
