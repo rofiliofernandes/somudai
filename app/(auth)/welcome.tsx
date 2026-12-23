@@ -1,25 +1,58 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Button, PostImage, Text } from '../../src/components';
+import { Button, Text } from '../../src/components';
 import { isGoogleSignInAvailable, signInWithGoogle } from '../../src/lib/googleSignIn';
-import { isValidEmail, sendMagicLink } from '../../src/lib/emailSignIn';
+import { inboxFor, isValidEmail, sendLinkErrorMessage, sendMagicLink } from '../../src/lib/emailSignIn';
 import { setReturnTo } from '../../src/lib/returnTo';
-import { WELCOME_ART } from '../../src/config/art';
-import { colors, radius, screenPadding, size, space, touch, type as typeTokens } from '../../src/theme/tokens';
+import { LOGO_WHITE, WELCOME_ART, WELCOME_ART_WIDE } from '../../src/config/art';
+import {
+  colors,
+  fontFamily,
+  layout,
+  radius,
+  screenPadding,
+  size,
+  space,
+  stroke,
+  touch,
+  type as typeTokens,
+} from '../../src/theme/tokens';
 
-// The Welcome picture is bundled (assets/art/welcome.jpg). To use a real
-// photo later, replace that file with a square photo about 1200 px wide.
 const RESEND_AFTER_SECONDS = 30;
+const CLEAR = `${colors.bg}00`;
 
-type Mode = 'choose' | 'email' | 'sent';
+type Mode = 'start' | 'sent';
 
+/**
+ * Sign in, set on a beach: people hand in hand along the water, and the sand
+ * fades into the page the form sits on. Phones: sea above, form below.
+ * Wide screens: sea on the left, form on the right.
+ */
 export default function Welcome() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
-  const [mode, setMode] = useState<Mode>('choose');
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const wide = width >= layout.wideFrom;
+
+  const [mode, setMode] = useState<Mode>('start');
+  // With Google on, email is the second choice and opens on request.
+  const [emailOpen, setEmailOpen] = useState(!isGoogleSignInAvailable);
   const [email, setEmail] = useState('');
+  const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState<'google' | 'email' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
@@ -41,7 +74,7 @@ export default function Welcome() {
       await signInWithGoogle();
       // The gate moves us on once the session arrives.
     } catch {
-      setError("That didn't work. Try again.");
+      setError("Google sign-in didn't work. Try again.");
     } finally {
       setBusy(null);
     }
@@ -50,7 +83,7 @@ export default function Welcome() {
   const sendLink = async () => {
     setError(null);
     if (!isValidEmail(email)) {
-      setError('Enter a valid email address.');
+      setError('Enter your full email address, like name@example.com.');
       return;
     }
     setBusy('email');
@@ -58,157 +91,224 @@ export default function Welcome() {
       await sendMagicLink(email);
       setMode('sent');
       setResendIn(RESEND_AFTER_SECONDS);
-    } catch {
-      setError("That didn't work. Try again.");
+    } catch (e) {
+      setError(sendLinkErrorMessage(e));
     } finally {
       setBusy(null);
     }
   };
 
-  return (
-    <View style={styles.root}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
-          <View style={styles.photoWrap}>
-            <PostImage path={null} fallback={WELCOME_ART} style={StyleSheet.absoluteFill} />
-            {/* The photo fades softly into the page (UI guide: Welcome). */}
-            <LinearGradient
-              colors={[`${colors.bg}00`, colors.bg]}
-              style={styles.fade}
-              pointerEvents="none"
+  const hero = width >= layout.heroWideFrom ? 'heroWide' : 'hero';
+  // Short phones give up picture before they give up any of the form.
+  const artHeight = Math.max(size.welcomeArtMin, Math.min(height * 0.52, height - size.welcomeFormHeight));
+  const inbox = inboxFor(email);
+
+  const start = (
+    <>
+      <Text variant={hero} accessibilityRole="header">
+        See what matters.{'\n'}Connect. Tap.
+      </Text>
+      <Text variant="body" tone="secondary" style={styles.sub}>
+        Turn care into action.
+      </Text>
+      <View style={styles.actions}>
+        {isGoogleSignInAvailable ? (
+          <Button label="Continue with Google" onPress={google} loading={busy === 'google'} disabled={busy === 'email'} />
+        ) : null}
+        {emailOpen ? (
+          <>
+            <TextInput
+              value={email}
+              onChangeText={(v) => {
+                setEmail(v);
+                setError(null);
+              }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder="Your email address"
+              placeholderTextColor={colors.inkSecondary}
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              inputMode="email"
+              textContentType="emailAddress"
+              returnKeyType="send"
+              onSubmitEditing={sendLink}
+              accessibilityLabel="Email address"
+              style={[styles.input, focused && styles.inputFocused, !!error && styles.inputError]}
             />
-          </View>
-          <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.content}>
-            {mode === 'choose' && (
-              <>
-                <Text variant="display" accessibilityRole="header">
-                  See what matters. Connect. Tap.
-                </Text>
-                <Text variant="body" tone="secondary" style={styles.sub}>
-                  Turn care into action.
-                </Text>
-                <View style={styles.actions}>
-                  {isGoogleSignInAvailable ? (
-                    <Button label="Continue with Google" onPress={google} loading={busy === 'google'} />
-                  ) : null}
-                  <Button
-                    label="Continue with email"
-                    // Email is the main button when Google isn't set up yet.
-                    variant={isGoogleSignInAvailable ? 'secondary' : 'primary'}
-                    onPress={() => {
-                      setError(null);
-                      setMode('email');
-                    }}
-                    disabled={busy !== null}
-                  />
-                </View>
-              </>
-            )}
+            <Button
+              label="Email me a sign-in link"
+              variant={isGoogleSignInAvailable ? 'secondary' : 'primary'}
+              onPress={sendLink}
+              loading={busy === 'email'}
+            />
+          </>
+        ) : (
+          <Button
+            label="Continue with email"
+            variant="secondary"
+            onPress={() => {
+              setError(null);
+              setEmailOpen(true);
+            }}
+            disabled={busy !== null}
+          />
+        )}
+      </View>
+    </>
+  );
 
-            {mode === 'email' && (
-              <>
-                <Text variant="display" accessibilityRole="header">
-                  Sign in with email
-                </Text>
-                <Text variant="body" tone="secondary" style={styles.sub}>
-                  We'll send you a link. No password needed.
-                </Text>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="you@example.com"
-                  placeholderTextColor={colors.inkSecondary}
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  textContentType="emailAddress"
-                  returnKeyType="send"
-                  onSubmitEditing={sendLink}
-                  accessibilityLabel="Email address"
-                  style={styles.input}
-                />
-                <View style={styles.actions}>
-                  <Button label="Send me a link" onPress={sendLink} loading={busy === 'email'} />
-                  <TextLink label="Back" onPress={() => setMode('choose')} />
-                </View>
-              </>
-            )}
+  const sent = (
+    <>
+      <Text variant={hero} accessibilityRole="header">
+        Check your inbox
+      </Text>
+      <Text variant="body" tone="secondary" style={styles.sub}>
+        We sent a sign-in link to{' '}
+        <Text variant="body" style={styles.strong}>
+          {email.trim()}
+        </Text>
+        . Open it in this same browser or phone.
+      </Text>
+      <View style={styles.actions}>
+        {inbox ? <Button label={inbox.label} onPress={() => void Linking.openURL(inbox.url)} /> : null}
+        <View style={styles.links}>
+          <TextLink
+            label={resendIn > 0 ? `Send again in ${resendIn}s` : 'Send again'}
+            onPress={sendLink}
+            disabled={resendIn > 0 || busy !== null}
+          />
+          <TextLink
+            label="Change email"
+            onPress={() => {
+              setError(null);
+              setMode('start');
+            }}
+          />
+        </View>
+      </View>
+    </>
+  );
 
-            {mode === 'sent' && (
-              <>
-                <Text variant="display" accessibilityRole="header">
-                  Check your inbox
-                </Text>
-                <Text variant="body" tone="secondary" style={styles.sub}>
-                  We sent a sign-in link to {email.trim()}. Open it on this device.
-                </Text>
-                <View style={styles.actions}>
-                  {resendIn > 0 ? (
-                    <Text variant="meta" tone="secondary" style={styles.center}>
-                      You can resend the link in {resendIn}s
-                    </Text>
-                  ) : (
-                    <TextLink label="Resend the link" onPress={sendLink} />
-                  )}
-                  <TextLink label="Use a different email" onPress={() => setMode('email')} />
-                </View>
-              </>
-            )}
-
-            {error ? (
-              <Text variant="meta" tone="danger" style={styles.error} accessibilityLiveRegion="polite">
-                {error}
-              </Text>
-            ) : null}
-
-            <Text variant="meta" tone="secondary" style={styles.legal}>
-              By continuing you agree to our{' '}
-              <Text variant="meta" style={styles.link} onPress={() => router.push('/terms')} accessibilityRole="link">
-                Terms
-              </Text>{' '}
-              and{' '}
-              <Text variant="meta" style={styles.link} onPress={() => router.push('/privacy')} accessibilityRole="link">
-                Privacy Policy
-              </Text>
-            </Text>
-          </SafeAreaView>
-        </ScrollView>
-      </KeyboardAvoidingView>
+  const form = (
+    <View style={styles.form}>
+      {mode === 'start' ? start : sent}
+      {error ? (
+        <Text variant="meta" tone="danger" style={styles.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
+  );
+
+  const legal = (
+    <Text variant="meta" tone="secondary">
+      By continuing you agree to our{' '}
+      <Text variant="meta" tone="secondary" style={styles.link} onPress={() => router.push('/terms')} accessibilityRole="link">
+        Terms
+      </Text>{' '}
+      and{' '}
+      <Text variant="meta" tone="secondary" style={styles.link} onPress={() => router.push('/privacy')} accessibilityRole="link">
+        Privacy Policy
+      </Text>
+    </Text>
+  );
+
+  const wordmark = (
+    <View style={[styles.wordmark, wide ? styles.wordmarkWide : { top: insets.top + space.lg }]}>
+      <Image source={LOGO_WHITE} style={styles.logo} contentFit="contain" accessible={false} />
+      <Text variant="title" tone="onInk">
+        Somudai
+      </Text>
+    </View>
+  );
+
+  if (wide) {
+    return (
+      <View style={[styles.root, styles.row]}>
+        <View style={styles.artWide}>
+          <Image source={WELCOME_ART_WIDE} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right" accessible={false} />
+          <LinearGradient colors={[CLEAR, colors.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeRight} />
+          {wordmark}
+        </View>
+        <View style={styles.panel}>
+          <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
+            <View style={styles.panelMiddle}>{form}</View>
+            <View style={styles.form}>{legal}</View>
+          </ScrollView>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" bounces={false}>
+        <View style={{ height: artHeight }}>
+          <Image source={WELCOME_ART} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: '70%', left: '50%' }} accessible={false} />
+          <LinearGradient colors={[CLEAR, colors.bg]} style={styles.fadeDown} />
+          {wordmark}
+        </View>
+        <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+          {form}
+          <View style={[styles.form, styles.bottom]}>{legal}</View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+function TextLink({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.textLink}>
-      <Text variant="headline">{label}</Text>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={styles.textLink}
+    >
+      <Text variant="body" tone={disabled ? 'secondary' : 'ink'} style={disabled ? null : styles.strong}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  row: { flexDirection: 'row' },
   scroll: { flexGrow: 1 },
-  photoWrap: { height: '60%', minHeight: size.welcomePhotoMin, backgroundColor: colors.border },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: size.welcomeFade },
-  content: { flex: 1, paddingHorizontal: screenPadding, paddingTop: space.xl, paddingBottom: space.xl },
-  sub: { marginTop: space.sm },
+  artWide: { width: '60%', overflow: 'hidden' },
+  fadeRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: size.welcomeFade },
+  fadeDown: { position: 'absolute', left: 0, right: 0, bottom: 0, height: size.welcomeFade },
+  wordmark: { position: 'absolute', left: screenPadding, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  wordmarkWide: { left: space.xxl, top: space.xxl },
+  logo: { width: size.logoWidth, height: size.logoHeight },
+  panel: { width: '40%' },
+  panelContent: { flexGrow: 1, paddingLeft: space.xl, paddingRight: space.xxxl, paddingVertical: space.xxl },
+  panelMiddle: { flex: 1, justifyContent: 'center' },
+  content: { flex: 1, paddingHorizontal: screenPadding, paddingTop: space.xs },
+  form: { width: '100%', maxWidth: size.welcomeForm, alignSelf: 'center' },
+  bottom: { marginTop: 'auto', paddingTop: space.xl },
+  sub: { marginTop: space.md },
+  strong: { fontWeight: '600', color: colors.ink },
   actions: { marginTop: space.xl, gap: space.md },
   input: {
-    ...typeTokens.body,
-    marginTop: space.xl,
-    minHeight: touch.minSize + 8,
-    borderWidth: 1,
+    fontSize: typeTokens.headline.fontSize, // 16+ also stops phones zooming into the field
+    minHeight: size.button,
+    borderWidth: stroke.card,
     borderColor: colors.border,
     borderRadius: radius.pill,
     paddingHorizontal: space.xl,
     backgroundColor: colors.surface,
     color: colors.ink,
+    ...(Platform.OS === 'web' ? { fontFamily: fontFamily.webRegular, outlineWidth: 0 } : null),
   },
-  textLink: { minHeight: touch.minSize, alignItems: 'center', justifyContent: 'center' },
-  center: { textAlign: 'center' },
-  error: { marginTop: space.md, textAlign: 'center' },
-  legal: { marginTop: 'auto', paddingTop: space.xl, textAlign: 'center' },
-  link: { textDecorationLine: 'underline', color: colors.inkSecondary },
+  inputFocused: { borderColor: colors.ink },
+  inputError: { borderColor: colors.danger },
+  links: { flexDirection: 'row', justifyContent: 'space-between' },
+  textLink: { minHeight: touch.minSize, justifyContent: 'center' },
+  error: { marginTop: space.md },
+  link: { textDecorationLine: 'underline' },
 });

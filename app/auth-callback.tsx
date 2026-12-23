@@ -11,13 +11,16 @@ import { space } from '../src/theme/tokens';
 /** Where magic links and web Google sign-in land. */
 export default function AuthCallback() {
   const url = Linking.useLinkingURL();
-  const { session } = useSession();
-  const [failed, setFailed] = useState(false);
+  const { session, loading } = useSession();
+  const [linkFailed, setLinkFailed] = useState(false);
+  // Web: once supabase-js has read the URL, no session means the link was
+  // expired, already used, or opened in a different browser.
+  const failed = linkFailed || (Platform.OS === 'web' && !loading && !session);
 
   useEffect(() => {
     // On the web, supabase-js finishes sign-in from the URL by itself.
     if (Platform.OS === 'web' || !url) return;
-    completeSignInFromUrl(url).catch(() => setFailed(true));
+    completeSignInFromUrl(url).catch(() => setLinkFailed(true));
   }, [url]);
 
   useEffect(() => {
@@ -32,9 +35,9 @@ export default function AuthCallback() {
             That link didn't work
           </Text>
           <Text variant="body" tone="secondary" style={styles.text}>
-            It may have expired, or been opened on a different device. Ask for a new one.
+            It may have expired, been used already, or opened in a different browser from the one you signed in with. Ask for a new one.
           </Text>
-          <Button label="Back to sign in" onPress={() => router.replace('/welcome')} />
+          <Button label="Get a new link" onPress={() => router.replace('/welcome')} />
         </View>
       </Screen>
     );

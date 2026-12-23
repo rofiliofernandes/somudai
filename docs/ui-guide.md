@@ -88,10 +88,14 @@ Rules:
 ## 5. Screens
 
 ### Welcome (signed out)
-- Full-bleed coastal photo filling the top ~60%, fading softly into `bg`.
-- `display`: **See what matters. Connect. Tap.**
+- Full-bleed picture of a Goa shoreline from above, people hand in hand along the water. The sand fades softly into `bg`, so the form sits on the beach.
+- Phones: picture on top (about half the screen), form below. From 1024 px wide: picture fills the left 60%, form on the right. Welcome is the one screen not held to the 640 column.
+- White wave mark + "Somudai" over the sea, top left.
+- `hero` (36 / 40; 48 / 52 from 1280 px): **See what matters. Connect. Tap.**
 - `body`, `inkSecondary`: **Turn care into action.**
-- Primary button (black): **Continue with Google**. Secondary (outline): **Continue with email**.
+- Google set up: primary button (black) **Continue with Google**, secondary (outline) **Continue with email**, which opens the email field.
+- Google not set up: the email field and **Email me a sign-in link** are right there.
+- After sending: **Check your inbox**, the address, **Open Gmail** (or Outlook / Yahoo), Send again, Change email.
 - Tiny `meta` line: "By continuing you agree to our Terms and Privacy Policy" (both are links).
 
 ### Onboarding 1 — Choose matters
@@ -166,7 +170,8 @@ Three tabs: **Home, Explore, Profile**. Icon + label. Active `ink`, inactive `in
 - Respect safe areas (notch, home indicator) with `react-native-safe-area-context`.
 - Android back button behaves normally on every screen.
 - Lists use `FlatList` (or `FlashList`), never `ScrollView` + `.map()`.
-- Web: content is centred with a max width of 640 so it doesn't stretch on desktop; same design otherwise.
+- Web: content is centred with a max width of 640 so it doesn't stretch on desktop; same design otherwise. Welcome is the exception (section 5).
+- Pictures: until real photos exist, artwork is Goa from above, always with people in it (`scripts/make-art.py`). An uploaded photo always wins.
 - Test on a cheap Android phone and at the largest font size.
 
 ## 9. Definition of done for any screen

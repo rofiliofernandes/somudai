@@ -16,6 +16,24 @@ export function authCallbackUrl(): string {
 
 export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
+/** Plain words for a link that couldn't be sent. Never the raw error. */
+export function sendLinkErrorMessage(error: unknown): string {
+  const e = error as { status?: number; code?: string } | null;
+  if (e?.status === 429 || e?.code === 'over_email_send_rate_limit') {
+    return 'Too many links sent just now. Wait a few minutes, then try again.';
+  }
+  return "We couldn't send the link. Check your connection and try again.";
+}
+
+/** The web inbox for common providers, so "Check your inbox" can open it. */
+export function inboxFor(email: string): { label: string; url: string } | null {
+  const domain = email.trim().toLowerCase().split('@')[1] ?? '';
+  if (domain === 'gmail.com' || domain === 'googlemail.com') return { label: 'Open Gmail', url: 'https://mail.google.com/' };
+  if (/^(outlook|hotmail|live)\./.test(domain)) return { label: 'Open Outlook', url: 'https://outlook.live.com/mail/' };
+  if (/^(yahoo|ymail)\./.test(domain)) return { label: 'Open Yahoo Mail', url: 'https://mail.yahoo.com/' };
+  return null;
+}
+
 /** Send a magic link. Supabase's rate limits and CAPTCHA apply on the server. */
 export async function sendMagicLink(email: string): Promise<void> {
   const { error } = await supabase.auth.signInWithOtp({

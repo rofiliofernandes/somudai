@@ -16,6 +16,10 @@ declare namespace NodeJS {
 }
 
 // Bundled images (Metro turns an import into an asset id).
+declare module '*.png' {
+  const asset: number;
+  export default asset;
+}
 declare module '*.jpg' {
   const asset: number;
   export default asset;
